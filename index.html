@@ -1047,9 +1047,9 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .ks-l.a{ width:110px; flex:none; } .ks-l.o{ flex:1; } .ks-l input{ width:100%; }
 .ks .ks-in .ks-l{ font-size:12px; font-weight:700; letter-spacing:.04em; color:var(--text-dim); text-transform:uppercase; font-family:inherit; line-height:16px; margin:0; padding:0; }
 .ks .ks-in .ks-l input{ margin:0 !important; height:50px !important; }
-.ks-in input{ min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:18px; background:var(--pearl,var(--bg-card)); color:var(--text); font-family:inherit; box-sizing:border-box; }
-.ks-in input.a{ font-weight:800; } .ks-in input.o{ font-size:16px; }
-.ks-in input:focus{ outline:2px solid var(--green-deep); outline-offset:-1px; }
+.ks-in textarea{ min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:18px; background:var(--pearl,var(--bg-card)); color:var(--text); font-family:inherit; box-sizing:border-box; }
+.ks-in textarea.a{ font-weight:800; } .ks-in textarea.o{ font-size:16px; }
+.ks-in textarea:focus{ outline:2px solid var(--green-deep); outline-offset:-1px; }
 .ks-in button{ flex:none; width:54px; height:50px; border-radius:12px; border:none; background:var(--green-deep); color:var(--on-accent); font-size:24px; font-family:inherit; cursor:pointer; }
 .ks .ks-body{ display:block; overflow:auto; padding:6px 14px; }
 .ks-list{ position:relative; }
@@ -1057,8 +1057,8 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .ks-row.ed{ outline:2px solid var(--green-deep); outline-offset:-1px; }
 .ks-row .n{ font-size:14px; font-weight:700; color:var(--text-dim); flex:none; min-width:24px; }
 .ks .ff-foot.ks-foot{ border-top:none !important; }
-.ks-in input::placeholder{ color:var(--text-dim); font-weight:500; opacity:.8; }
-.ks .ks-foot .ks-in input.a, .ks .ks-foot .ks-in input.o{ flex:1 1 0; width:auto; height:50px; margin:0; }
+.ks-in textarea::placeholder{ color:var(--text-dim); font-weight:500; opacity:.8; }
+.ks .ks-foot .ks-in textarea.a, .ks .ks-foot .ks-in textarea.o{ flex:1 1 0; width:auto; height:50px; margin:0; resize:none; overflow:hidden; white-space:pre; line-height:24px; display:block; }
 .ks-row .v{ font-size:13px; color:var(--text-dim); flex:none; min-width:40px; white-space:nowrap; } .ks-row .o{ flex:1; min-width:0; font-size:15px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ks-row .i{ font-size:18px; font-weight:800; color:var(--text); flex:none; }
 .ks-hint{ font-size:13px; color:var(--text-dim); margin:8px 4px; line-height:1.45; }
@@ -4228,7 +4228,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 82; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 83; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5725,12 +5725,16 @@ function openKasa(){
     '<div class="ff-body ks-body"><div class="ks-list" id="ksList"></div></div>'+
     /* v68 (Zoran 21.11.): bez teksta-primera u poljima — opis stoji iznad polja */
     /* v82 (Zoran 28.11.): natpis u samom polju (Iznos / Opis) — nestaje kad kreneš da kucaš; bez crte iznad polja */
-    '<div class="ff-foot ks-foot" id="ksFoot"><div class="ks-in"><input class="a" id="ksA" inputmode="numeric" enterkeyhint="done" placeholder="Iznos" aria-label="Iznos" '+F+'>'+
-    '<input class="o" id="ksO" enterkeyhint="done" placeholder="Opis" aria-label="Opis" '+F+'></div>'+
+    /* v83 (Zoran 28.11., kao Stanje guma v18): polja su textarea.one-line — Chrome tada ne pokazuje traku 🔑💳📍 iznad tastature */
+    '<div class="ff-foot ks-foot" id="ksFoot"><div class="ks-in"><textarea class="a one-line" id="ksA" rows="1" wrap="off" inputmode="numeric" enterkeyhint="done" placeholder="Iznos" aria-label="Iznos" '+F+'></textarea>'+
+    '<textarea class="o one-line" id="ksO" rows="1" wrap="off" enterkeyhint="done" placeholder="Opis" aria-label="Opis" '+F+'></textarea></div>'+
     '<button type="button" class="send-btn ks-send" id="ksAdd" onmousedown="event.preventDefault()" onclick="kasaAdd()" aria-label="Dodaj">➤</button></div></div>';
   document.body.appendChild(b);
   const a = document.getElementById('ksA'), o = document.getElementById('ksO');
   [a, o].forEach(el=> el.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); kasaAdd(); } }));
+  /* jedan red: nalepljen novi red → razmak; Iznos samo cifre */
+  [a, o].forEach(el=> el.addEventListener('input', ()=>{ let v = el.value.replace(/[\r\n]+/g, ' '); if(el === a) v = v.replace(/\D+/g, ''); if(v !== el.value) el.value = v; }));
+  ksBaseH = window.innerHeight; ksKbMax = 0;   /* v83: mera tastature kreće iz početka pri svakom otvaranju kase */
   if(typeof wireBackspace==='function'){ wireBackspace(a, null); wireBackspace(o, a); }
   renderKasa();
   kasaCloseFn = ()=>{ const x = document.getElementById('ksBackdrop'); if(x) x.remove(); kasaCloseFn = null; kasaEd = null; };
@@ -5777,11 +5781,15 @@ let ksBaseH = window.innerHeight, ksKbOpen = false;
 /* v82 (Zoran 28.11.): tastatura za Iznos (brojevi) i za Opis (slova) nisu iste visine, a Chrome ponekad doda i traku iznad tastature
    → prozor se menja u dva koraka i polja „skaču“. Polja se drže na visini NAJVIŠE viđene tastature (pamti se zg:kbMax):
    kad je tastatura niža, ispod polja se doda prazan prostor, pa polja i spisak stoje na jednom mestu. */
-let ksKbMax = (()=>{ const v = parseInt((lsGet('zg:kbMax')||{}).value, 10); return v > 100 && v < 2000 ? v : 0; })();
+/* v83: v82 je pamtio najvišu tastaturu zauvek (zg:kbMax) — jedna pogrešna mera (npr. pri prelazu u drugi prozor) digla je polja visoko
+   iznad tastature. Sada: ne pamti se, meri se od otvaranja kase, i izjednačava se samo mala razlika (do 100 px = brojevi ↔ slova);
+   veća razlika = pogrešna mera → zaboravi je. */
+let ksKbMax = 0;
+try{ localStorage.removeItem('zg:kbMax'); }catch(e){}
 function ksFootFix(){
   const f = document.getElementById('ksFoot'); if(!f) return;
   const kb = ksBaseH - window.innerHeight;
-  if(kb > 100){ if(kb > ksKbMax){ ksKbMax = kb; lsSet('zg:kbMax', String(kb)); } f.style.setProperty('padding-bottom', 'calc(10px + '+(ksKbMax - kb)+'px)', 'important'); }
+  if(kb > 100){ if(kb > ksKbMax || ksKbMax - kb > 100) ksKbMax = kb; f.style.setProperty('padding-bottom', 'calc(10px + '+(ksKbMax - kb)+'px)', 'important'); }
   else f.style.removeProperty('padding-bottom');
 }
 function kasaEdVidi(){ const r = document.querySelector('#ksList .ks-row.ed'); if(r) r.scrollIntoView({ block:'nearest' }); }
