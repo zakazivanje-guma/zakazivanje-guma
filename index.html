@@ -5732,8 +5732,8 @@ function openKasa(){
   document.body.appendChild(b);
   const a = document.getElementById('ksA'), o = document.getElementById('ksO');
   [a, o].forEach(el=> el.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); kasaAdd(); } }));
-  /* jedan red: nalepljen novi red → razmak; Iznos samo cifre */
-  [a, o].forEach(el=> el.addEventListener('input', ()=>{ let v = el.value.replace(/[\r\n]+/g, ' '); if(el === a) v = v.replace(/\D+/g, ''); if(v !== el.value) el.value = v; }));
+    /* zajednicko: dok tastatura radi, kod ne menja value — samo nalepljen novi red (retko); cifre iznosa čisti normIznos pri upisu */
+  [a, o].forEach(el=> el.addEventListener('input', ()=>{ if(/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' '); }));
   ksBaseH = window.innerHeight; ksKbMax = 0;   /* v83: mera tastature kreće iz početka pri svakom otvaranju kase */
   if(typeof wireBackspace==='function'){ wireBackspace(a, null); wireBackspace(o, a); }
   renderKasa();
