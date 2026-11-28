@@ -306,6 +306,8 @@
   #noteTop.on{ display:block; }
   .note-bar{ --note-c:var(--green); max-width:520px; margin:0 auto; height:92px; box-sizing:border-box; display:flex; align-items:center; gap:12px; padding:10px 14px; border-radius:14px; background:color-mix(in srgb, var(--note-c) 25%, var(--bg)); border:1.5px solid color-mix(in srgb, var(--note-c) 55%, var(--bg)); color:var(--text); font-family:var(--font-ui); font-size:21px; font-weight:600; line-height:1.2; overflow:hidden; }
   .note-bar.warn{ --note-c:var(--coral); }
+  .note-bar.red{ background:#C62828 !important; color:#fff !important; border-color:#8E1B1B !important; }   /* v86: kasa — izgubljen iznos */
+  .note-bar.red .note-ic{ border-color:#fff; color:#fff; }
   .note-bar .note-ic{ flex:none; width:40px; height:40px; box-sizing:border-box; border-radius:50%; border:2px solid var(--note-c); color:var(--note-c); display:flex; align-items:center; justify-content:center; }
   .note-bar .note-tx{ min-width:0; flex:1; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
   .note-bar.warn .note-tx{ font-size:17px; -webkit-line-clamp:3; }
@@ -3448,7 +3450,7 @@ document.addEventListener('pointercancel', _notePtrUp, true);
 function showNote(msg, opt){
   opt = opt || {};
   if(!opt.warn && typeof saveFailActive==='function' && saveFailActive()) return;   /* v54: ne prekrivati „NIJE SAČUVANO!“ */
-  _note = { text: String(msg), warn: !!opt.warn };
+  _note = { text: String(msg), warn: !!opt.warn, red: !!opt.red };
   clearTimeout(_noteTimer); _noteWait = false;
   _noteTimer = setTimeout(noteTimeUp, opt.ms || (opt.warn ? 6000 : 4000));
   renderNote();
@@ -3466,7 +3468,7 @@ function renderNote(){
   document.body.classList.toggle('noting', !!_note);
   if(_note){
     const bar = document.createElement('div');
-    bar.className = 'note-bar' + (_note.warn ? ' warn' : '');
+    bar.className = 'note-bar' + (_note.warn ? ' warn' : '') + (_note.red ? ' red' : '');
     bar.innerHTML = '<span class="note-ic">' + (_note.warn
       ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="6.5" x2="12" y2="13.5"></line><line x1="12" y1="17.5" x2="12.01" y2="17.5"></line></svg>'
       : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>')
@@ -4229,7 +4231,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 85; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 86; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5735,7 +5737,7 @@ function openKasa(){
   [a, o].forEach(el=> el.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); kasaAdd(); } }));
     /* zajednicko: dok tastatura radi, kod ne menja value — samo nalepljen novi red (retko); cifre iznosa čisti normIznos pri upisu */
   [a, o].forEach(el=> el.addEventListener('input', ()=>{ if(/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' '); }));
-  ksBaseH = window.innerHeight; ksKbMax = 0;   /* v83: mera tastature kreće iz početka pri svakom otvaranju kase */
+  ksBaseH = window.innerHeight;   /* v86: visina najviše tastature ostaje zapamćena (zg:kbMax2), vidi ksFootFix */
   if(typeof wireBackspace==='function'){ wireBackspace(a, null); wireBackspace(o, a); }
   renderKasa();
   kasaCloseFn = ()=>{ const x = document.getElementById('ksBackdrop'); if(x) x.remove(); kasaCloseFn = null; kasaEd = null; };
@@ -5785,12 +5787,14 @@ let ksBaseH = window.innerHeight, ksKbOpen = false;
 /* v83: v82 je pamtio najvišu tastaturu zauvek (zg:kbMax) — jedna pogrešna mera (npr. pri prelazu u drugi prozor) digla je polja visoko
    iznad tastature. Sada: ne pamti se, meri se od otvaranja kase, i izjednačava se samo mala razlika (do 100 px = brojevi ↔ slova);
    veća razlika = pogrešna mera → zaboravi je. */
-let ksKbMax = 0;
+/* v86 (Zoran 28.11.: „sredi tastaturu još malo“): mera se uzima SAMO dok je fokus u Iznosu ili Opisu (v82 je merio i bez toga —
+   verovatno odatle pogrešna mera), pamti se (zg:kbMax2) pa ni prvi prelaz brojevi ↔ slova ne skače; pravilo ≤100 px ostaje. */
+let ksKbMax = (()=>{ const v = parseInt((lsGet('zg:kbMax2')||{}).value, 10); return v > 100 && v < 900 ? v : 0; })();
 try{ localStorage.removeItem('zg:kbMax'); }catch(e){}
 function ksFootFix(){
   const f = document.getElementById('ksFoot'); if(!f) return;
-  const kb = ksBaseH - window.innerHeight;
-  if(kb > 100){ if(kb > ksKbMax || ksKbMax - kb > 100) ksKbMax = kb; f.style.setProperty('padding-bottom', 'calc(10px + '+(ksKbMax - kb)+'px)', 'important'); }
+  const kb = ksBaseH - window.innerHeight, ae = document.activeElement, fok = !!ae && (ae.id === 'ksA' || ae.id === 'ksO');
+  if(kb > 100 && fok){ if(kb > ksKbMax || ksKbMax - kb > 100){ ksKbMax = kb; lsSet('zg:kbMax2', String(kb)); } f.style.setProperty('padding-bottom', 'calc(10px + '+(ksKbMax - kb)+'px)', 'important'); }
   else f.style.removeProperty('padding-bottom');
 }
 function kasaEdVidi(){ const r = document.querySelector('#ksList .ks-row.ed'); if(r) r.scrollIntoView({ block:'nearest' }); }
@@ -5801,9 +5805,12 @@ window.addEventListener('resize', ()=>{
   if(window.innerHeight < ksBaseH - 100){ ksKbOpen = true; kasaEdVidi(); return; }
   if(ksKbOpen){ ksKbOpen = false;   /* v85 (Zoran 28.11.): spuštena tastatura uvek prazni oba polja (i nov unos, ne samo izmenu) */
     const a = document.getElementById('ksA'), o = document.getElementById('ksO');
-    kasaDisarm(true); const bio = kasaEd; kasaEd = null; if(a) a.value = ''; if(o) o.value = '';
+    const bio = kasaEd, nA = (!bio && a) ? normIznos(a.value) : null, opis = (!bio && o) ? o.value.trim() : '';
+    kasaDisarm(true); kasaEd = null; if(a) a.value = ''; if(o) o.value = '';
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    if(bio) renderKasa(); }
+    if(bio) renderKasa();
+    /* v86 (Zoran): izgubljen neposlat iznos → CRVENO obaveštenje (drugačije od običnog) */
+    if(nA) showNote('Iznos '+kasaNum(nA)+(opis ? ' ('+opis+')' : '')+' NIJE upisan — tastatura spuštena pre ➤.', { warn:true, red:true }); }
 });
 function kasaDisarm(clear){ ['ksA','ksO'].forEach(k=>{ const el = document.getElementById(k); if(el && typeof disarmField==='function'){ disarmField(el, !clear); } }); }
 function kasaToTrash(redovi, predato){
@@ -6048,7 +6055,7 @@ function openHelpScreen(){
     { t:'Zauzeti sati', c:'U panelu „U koliko sati?“ sat u kome tog dana već ima zakazan termin je obojen i ima mali broj termina u uglu. Kad izabereš sat, ispod minuta piše ime klijenta koji je u to vreme, a ispod je spisak svih termina tog sata. Zauzeto može i dalje da se izabere (dva auta u isto vreme).' },
     { t:'Telefon i SMS', c:'Na kartici je broj napisan čitljivo (063 880 8260). U terminu: kad je polje prazno, 📞 otvara Telefon na spisku poziva (kopiraš broj, 📋 ga nalepi); kad je broj upisan, 📞 zove klijenta, a 💬 otvara Poruke sa gotovim podsetnikom („Poštovani, podsećamo Vas na termin za zamenu guma sutra u 12:00. Tire Time“) — samo dodirneš Pošalji. Kad broja nema, 📞 otvara Telefon (da prepišeš broj iz poziva), a 📋 nalepi kopirani broj.' },
     { t:'Hotel za gume', c:'Kvadrat 🏨 Hotel otvara spisak klijenata čije gume čuvaš, po grupama (svaka grupa na svojoj tamnijoj traci; kvadrati i traka sezone gore stoje, pomera se samo spisak): ⚠ Sporno (crveno, npr. nije došao na zamenu), Čekaju zamenu (broj u boji polja vremena) i ✓ Zamenjeno ove sezone (zeleno). Gore su kvadrati kao na početnom ekranu: Novi (nov hotel klijent), Pretraži (otvara polje za pretragu) i Završeno (klijenti čije gume više ne čuvamo, po mesecima; ponovni dodir ili korak nazad vraća spisak) i Excel (ceo hotel u Excel fajl u Preuzimanjima, uređen kao aplikacija: list Hotel po grupama Sporno / Čekaju zamenu / Zamenjeno / Završeno, list Finansije po klijentu sa sezonama u boji i zbirom; fajl deliš iz programa kojim ga otvaraš — Pošalji kao datoteku — ili iz Preuzimanja). Prevuci klijenta udesno → Završeno: ide u Završeno, a njegovo mesto je slobodno. U Završenom prevuci udesno → Vrati u hotel (ako je mesto u međuvremenu zauzeto, otvori se kartica da upišeš novo). Ispod kvadrata piše sezona (zimska 1.10.–kraj februara, letnja 1.3.–30.9.) i koliko je zamenjeno. Broj u kvadratu je mesto gde su gume. Pretraga po imenu, registraciji, dimenziji, brendu, adresi ili broju. Dodavanje: kvadrat Novi → izaberi klijenta iz termina (ili prazna kartica); ili u otvorenom terminu dugme „🏨 U hotel“ na slici; ili dugi pritisak na termin → 🏨 U hotel za gume. Uklanjanje: prevuci klijenta u spisku ulevo → Izbriši (pita pre brisanja) — kartica ide u korpu (Podešavanja → Korpa), odakle se vraća dugmetom Vrati, sa svim podacima i starim redovima.' },
-    { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod je broj naplata. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju.' },
+    { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod je broj naplata. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju.' },
     { t:'Hotel kartica', c:'U naslovu, pored broja hotela, piše koliko je zamena izvršeno (redovi finansija sa iznosom Zamena i završeni termini). Kartica je kao fascikla sa dva lista: 👤 Klijent i gume (krem; slike i podaci) i 💰 Finansije (zeleno) — jezičci ispod naslova, na jezičku Finansije piše datum poslednjeg reda. Prevuci levo ili desno bilo gde van slike → drugi list, u krug (prevlačenje po slici lista slike). Jedno Sačuvaj i ↶ ↷ važe za obe strane. Duga adresa: dodir raširi polje preko celog reda da se vidi cela; izlazak ga vraća u jedan red. 🤖 AI gore: AI ne čita slike sam — dodir na 🤖 otvori slike kartice, označiš one na kojima je tablica ili guma i dodirneš Pročitaj (kad je u kartici samo jedna slika, čita je odmah). AI pročita gumu (dimenzija, brend, godina — u okvir po oznaci 3PMSF) i tablicu i upiše ih samo u prazna polja, zeleno označeno — proveri, pa Sačuvaj. God. = godina proizvodnje gume (DOT). Dole su 📷 Slikaj i 🖼️ Galerija (slike vozila idu u karticu), zatim Zakaži, Zamena sezone, Otkaži i Sačuvaj. Redom: Ime i prezime | Adresa, Telefon | Mesto (broj gde su gume), Auto | Registracija; zatim žuti okvir ☀️ Letnje i plavi ❄️ Zimske — svaki sa Dimenzija | Brend, a u naslovnom redu okvira Alu / Čelik (felna) i God. (dimenziju kucaš samo ciframa na brojevnoj tastaturi, npr. 2156517 → 215/65 R17; dodir na Alu ili Čelik označi kvačicom, ponovni dodir skida; bez oznake = bez felne); pa Status (Aktivan, ⚠ Sporno, ✓ Završeno), „Kod nas su: letnje / zimske / ništa“, U hotelu od | Cena mesečno i Napomena. Gore su slike auta, iste kao u terminima: 📷 Slikaj i 🖼️ Galerija dodaju slike direktno u kartici, dodir na sliku otvara pregled (★ profilna, 🗑 briše); sve se čuva dugmetom Sačuvaj. Polja rade kao u terminu: dodir isprazni polje, a stari tekst se vidi osenčen (kucanje ili diktat upisuje novo, drugi dodir vraća stari tekst za ispravku, Backspace u praznom polju = korak nazad u prethodno polje, strelica na tastaturi = sledeće polje). Napomena se otvara preko celog ekrana kao u terminu (↶ ↷ Sačuvaj; nazad čuva samo napomenu, ostale izmene čekaju Sačuvaj). Ispod su finansije: zbir hotel, zamena i ukupno (Ukupno istaknuto tamno, na tamnijoj traci); redovi su po sezonama (traka sa nazivom sezone i zbirom; zima plavo, leto žuto, po datumu reda), i svaki red kao polja Datum, Hotel, Zamena i Napomena — dodir na polje i menjaš direktno, zbir se odmah preračuna; ＋ Dodaj red (gore, ispod zbira) dodaje nov red na vrh (korak nazad dok je prazan = odustaneš od reda); svaki red je svoja pločica, traka sezone sa zbirom je samo na prvoj pločici te sezone. Brisanje: dugi pritisak na red → označavanje (dodir označava još redova, Označi sve; ✕ ili nazad prekida), dole 🗑 Obriši označeno → potvrda; ↶ vraća, a na Sačuvaj obrisani redovi idu u korpu (Podešavanja → Korpa → Vrati ih vraća u karticu). Red sa oznakom „📅 iz termina“ je završen termin, trajno upisan u karticu: izmena tu menja i taj termin (iznos = hotel + zamena) i obrnuto. Hotel je trajna evidencija: brisanje termina (i iz Završenog ili korpe) NE briše red u hotelu — red se briše samo ovde, i tada na Sačuvaj i njegov termin iz Završenog ide u korpu zajedno sa redom. Jedino kad termin vratiš iz Završenog u zakazane (greškom označen kao urađen), njegov red sam nestaje. Dole: 📅 Zakaži (kartica se sačuva, pa kalendar i sat, pa nov termin sa podacima kartice — upisuje se na Sačuvaj), Zamena sezone (letnje ↔ zimske; red u finansije upisuješ sam), Otkaži, Sačuvaj.' },
     { t:'Termin hotel klijenta', c:'Na kartici na početnom ekranu pored imena piše 🏨 i broj (⚠ ako je sporno). U terminu je traka „Hotel br. … · kod nas: …“ — dodir otvara hotel karticu. Iznos je podeljen: Zamena + Hotel = Ukupno; Hotel se sam predloži (meseci od prošle zamene × cena), a možeš ga promeniti. Kad termin prevučeš u Završeno, klijent prelazi u „zamenjeno ove sezone“, a kod nas se okrene (posle zimske zamene: letnje). Ako termin vratiš iz Završenog, vrati se i to.' },
     { t:'Nesačuvana izmena', c:'Ako u terminu nešto promeniš pa ga zatvoriš bez čuvanja (✕, Otkaži, dodir van ili korak nazad), aplikacija pita „Sačuvati izmene?“: Sačuvaj čuva, Otkaži izmene zatvara termin bez promene. Dodir van prozora ili korak nazad vraća u termin.' },
