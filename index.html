@@ -4231,7 +4231,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 86; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 87; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5739,20 +5739,20 @@ function openKasa(){
   [a, o].forEach(el=> el.addEventListener('input', ()=>{ if(/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' '); }));
   ksBaseH = window.innerHeight;   /* v86: visina najviše tastature ostaje zapamćena (zg:kbMax2), vidi ksFootFix */
   if(typeof wireBackspace==='function'){ wireBackspace(a, null); wireBackspace(o, a); }
-  renderKasa();
+  renderKasa(); kasaNaDno();   /* v87: otvara se na dnu — poslednja naplata vidljiva */
   kasaCloseFn = ()=>{ const x = document.getElementById('ksBackdrop'); if(x) x.remove(); kasaCloseFn = null; kasaEd = null; };
   pushOverlay(kasaCloseFn);
 }
 function closeKasa(){ if(kasaCloseFn) closeOverlay(kasaCloseFn); }
 function renderKasa(){
   if(!document.getElementById('ksBackdrop')) return;
-  const L = kasa.slice().sort((x,y)=> String(y.vreme).localeCompare(String(x.vreme)));
+  /* v87 (Zoran 29.11.): najnovija naplata DOLE, odmah iznad polja (i tastature); 1 = prva, gore */
+  const L = kasa.slice().sort((x,y)=> String(x.vreme).localeCompare(String(y.vreme)));
   document.getElementById('ksSum').textContent = kasaNum(kasaSum());
-  const first = L.length ? L[L.length-1] : null;
+  const first = L.length ? L[0] : null;
   document.getElementById('ksSub').textContent = L.length ? L.length+' '+naplataRec(L.length)+' · od '+kasaVreme(first.vreme) : 'Nema upisanih naplata.';
-  /* v82: redni broj — 1 = prva naplata (najstarija), najnovija gore ima najveći broj */
   document.getElementById('ksList').innerHTML = L.map((r,i)=>'<button type="button" class="ks-row'+(kasaEd===r.id?' ed':'')+'" data-id="'+escapeHtml(r.id)+'" onclick="kasaEdit(this.dataset.id)">'+
-    '<span class="n">'+(L.length - i)+'.</span><span class="v">'+escapeHtml(kasaVreme(r.vreme))+'</span><span class="o">'+escapeHtml(r.opis||'')+'</span><span class="i">'+kasaNum(r.iznos)+'</span></button>').join('');
+    '<span class="n">'+(i + 1)+'.</span><span class="v">'+escapeHtml(kasaVreme(r.vreme))+'</span><span class="o">'+escapeHtml(r.opis||'')+'</span><span class="i">'+kasaNum(r.iznos)+'</span></button>').join('');
   document.getElementById('ksAdd').textContent = kasaEd ? '✓' : '➤';
   document.getElementById('ksDone').classList.toggle('dim', !L.length);
   document.querySelectorAll('#ksList .ks-row').forEach(t=> swipeToDelete(t, null, false, false, ()=>kasaDel(t.dataset.id)));
@@ -5767,7 +5767,7 @@ function kasaAdd(){
   else kasa.push({ id: uid('k'), vreme: new Date().toISOString(), iznos: n, opis: opis });
   if(!persistKasa()){ kasa = pre; return; }
   const bio = kasaEd; kasaEd = null;
-  a.value = ''; o.value = ''; renderKasa(); a.focus();
+  a.value = ''; o.value = ''; renderKasa(); a.focus(); if(!bio) kasaNaDno();
   showNote(bio ? 'Izmenjeno: '+kasaNum(n)+' din' : 'Upisano: '+kasaNum(n)+' din');
 }
 function kasaEdit(id){
@@ -5797,12 +5797,14 @@ function ksFootFix(){
   if(kb > 100 && fok){ if(kb > ksKbMax || ksKbMax - kb > 100){ ksKbMax = kb; lsSet('zg:kbMax2', String(kb)); } f.style.setProperty('padding-bottom', 'calc(10px + '+(ksKbMax - kb)+'px)', 'important'); }
   else f.style.removeProperty('padding-bottom');
 }
+/* v87: spisak na dno — poslednja naplata odmah iznad polja za unos */
+function kasaNaDno(){ const go = ()=>{ const b = document.querySelector('#ksBackdrop .ff-body'); if(b) b.scrollTop = b.scrollHeight; }; go(); requestAnimationFrame(go); setTimeout(go, 350); }
 function kasaEdVidi(){ const r = document.querySelector('#ksList .ks-row.ed'); if(r) r.scrollIntoView({ block:'nearest' }); }
 window.addEventListener('resize', ()=>{
   if(!document.getElementById('ksBackdrop')){ ksKbOpen = false; ksBaseH = Math.max(ksBaseH, window.innerHeight); return; }
   if(window.innerHeight > ksBaseH) ksBaseH = window.innerHeight;
   ksFootFix();
-  if(window.innerHeight < ksBaseH - 100){ ksKbOpen = true; kasaEdVidi(); return; }
+  if(window.innerHeight < ksBaseH - 100){ const bilo = ksKbOpen; ksKbOpen = true; if(document.querySelector('#ksList .ks-row.ed')) kasaEdVidi(); else if(!bilo) kasaNaDno(); return; }
   if(ksKbOpen){ ksKbOpen = false;   /* v85 (Zoran 28.11.): spuštena tastatura uvek prazni oba polja (i nov unos, ne samo izmenu) */
     const a = document.getElementById('ksA'), o = document.getElementById('ksO');
     const bio = kasaEd, nA = (!bio && a) ? normIznos(a.value) : null, opis = (!bio && o) ? o.value.trim() : '';
