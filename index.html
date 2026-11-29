@@ -1078,7 +1078,8 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .ks .ks-head .ks-pred{ height:auto; align-self:stretch; border-radius:14px; padding:0 12px; font-size:14.5px; white-space:nowrap; }   /* v85: iste visine i zaobljenja kao UKUPNO */
 .ks .ks-head .ks-sum{ flex:1 1 50%; min-width:0; border-radius:14px; padding:6px 12px; flex-direction:column; align-items:flex-end; justify-content:center; gap:0; }
 .ks .ks-head .ks-sum small{ font-size:11px; line-height:1.2; } .ks .ks-head .ks-sum b{ font-size:26px; line-height:1.1; }
-.ks .ks-top .ks-sub{ margin:10px 4px 10px; }
+.ks .ks-top .ks-sub{ margin:8px 4px 8px; }
+.ks .ks-day{ margin:0 4px 8px; font-size:13.5px; line-height:18px; font-weight:700; color:var(--text-dim); }   /* v88: razmak = razmak pločica (8 px) */
 .ks .ff-foot.ks-foot{ display:flex; flex-direction:column; gap:8px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)) !important; }
 .ks .ks-foot .ks-in{ margin:0; }
 .ks .ks-foot .ks-l.a, .ks .ks-foot .ks-l.o{ flex:1 1 0; width:auto; }
@@ -4231,7 +4232,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 87; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 88; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5751,8 +5752,13 @@ function renderKasa(){
   document.getElementById('ksSum').textContent = kasaNum(kasaSum());
   const first = L.length ? L[0] : null;
   document.getElementById('ksSub').textContent = L.length ? L.length+' '+naplataRec(L.length)+' · od '+kasaVreme(first.vreme) : 'Nema upisanih naplata.';
-  document.getElementById('ksList').innerHTML = L.map((r,i)=>'<button type="button" class="ks-row'+(kasaEd===r.id?' ed':'')+'" data-id="'+escapeHtml(r.id)+'" onclick="kasaEdit(this.dataset.id)">'+
-    '<span class="n">'+(i + 1)+'.</span><span class="v">'+escapeHtml(kasaVreme(r.vreme))+'</span><span class="o">'+escapeHtml(r.opis||'')+'</span><span class="i">'+kasaNum(r.iznos)+'</span></button>').join('');
+  /* v88 (Zoran 29.11.): naplate razdvojene po danu — red sa danom (razmak iznad i ispod = razmak između pločica), u pločici samo vreme */
+  const dk = iso=>{ const d = new Date(iso); return isNaN(d) ? '' : d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(); };
+  const dl = iso=>{ const d = new Date(iso); return isNaN(d) ? '' : DANI_V[d.getDay()]+', '+d.getDate()+'.'+(d.getMonth()+1)+'.'+(d.getFullYear()!==new Date().getFullYear() ? d.getFullYear()+'.' : ''); };
+  const hm = iso=>{ const d = new Date(iso); return isNaN(d) ? '' : String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  document.getElementById('ksList').innerHTML = L.map((r,i)=>(i===0 || dk(r.vreme)!==dk(L[i-1].vreme) ? '<div class="ks-day">'+escapeHtml(dl(r.vreme))+'</div>' : '')+
+    '<button type="button" class="ks-row'+(kasaEd===r.id?' ed':'')+'" data-id="'+escapeHtml(r.id)+'" onclick="kasaEdit(this.dataset.id)">'+
+    '<span class="n">'+(i + 1)+'.</span><span class="v">'+escapeHtml(hm(r.vreme))+'</span><span class="o">'+escapeHtml(r.opis||'')+'</span><span class="i">'+kasaNum(r.iznos)+'</span></button>').join('');
   document.getElementById('ksAdd').textContent = kasaEd ? '✓' : '➤';
   document.getElementById('ksDone').classList.toggle('dim', !L.length);
   document.querySelectorAll('#ksList .ks-row').forEach(t=> swipeToDelete(t, null, false, false, ()=>kasaDel(t.dataset.id)));
