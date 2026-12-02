@@ -100,8 +100,8 @@
   .icon-btn{ width:38px; height:38px; border-radius:11px; background:var(--bg-card); border:1px solid var(--line); color:var(--green-deep); font-size:15px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; box-shadow:0 1px 2px rgba(43,43,36,0.05); }
   .cart-dot{ position:absolute; top:5px; right:5px; width:9px; height:9px; border-radius:50%; background:var(--coral); border:2px solid var(--bg-card); }
   .search-wrap{ display:flex; align-items:center; background:var(--bg-card); border:1px solid var(--line); border-radius:12px; padding:0 4px 0 13px; box-shadow:0 1px 2px rgba(43,43,36,0.05); }
-  .search-wrap input{ flex:1; border:none; background:transparent; padding:10px 8px; font-size:14px; color:var(--text); font-family:inherit; }
-  .search-wrap input::placeholder{ color:var(--text-dim); }
+  .search-wrap input, .search-wrap textarea.one-line { flex:1; border:none; background:transparent; padding:10px 8px; font-size:14px; color:var(--text); font-family:inherit; }
+  .search-wrap input::placeholder, .search-wrap textarea.one-line::placeholder { color:var(--text-dim); }
   .search-wrap .sicon{ color:var(--text-dim); font-size:13px; }
 
 
@@ -185,8 +185,8 @@
   .plus-btn{ width:46px; height:46px; border-radius:50%; border:1px solid var(--line); background:var(--bg-card); color:var(--green-deep); font-size:22px; font-weight:600; display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; line-height:1; box-shadow:0 1px 3px rgba(43,43,36,0.08); }
   .chat-btn{ font-size:18px; }
   .entry-input-wrap{ flex:1; min-width:0; position:relative; display:flex; align-items:center; background:var(--bg-card); border:1px solid var(--line); border-radius:24px; padding:4px 4px 4px 15px; }
-  .entry-input-wrap input{ flex:1; min-width:0; border:none; background:transparent; padding:9px 6px; font-size:14.5px; color:var(--text); font-family:inherit; }
-  .entry-input-wrap input::placeholder{ color:var(--text-dim); }
+  .entry-input-wrap input, .entry-input-wrap textarea.one-line { flex:1; min-width:0; border:none; background:transparent; padding:9px 6px; font-size:14.5px; color:var(--text); font-family:inherit; }
+  .entry-input-wrap input::placeholder, .entry-input-wrap textarea.one-line::placeholder { color:var(--text-dim); }
   .send-btn{ width:50px; height:50px; border-radius:50%; border:none; background:linear-gradient(150deg, var(--green), var(--green-deep)); color:var(--on-accent); font-size:19px; cursor:pointer; flex:none; box-shadow:0 3px 10px rgba(40,64,47,0.35); }
 
   /* ---- Modal / overlay ---- */
@@ -199,7 +199,7 @@
 
   .field{ margin-bottom:14px; }
   .field label{ font-size:12.5px; color:var(--text-dim); display:block; margin-bottom:6px; font-weight:600; }
-  .field input, .field select, .field textarea{ width:100%; padding:11px 12px; border-radius:11px; border:1px solid var(--line); background:var(--bg-elevated); color:var(--text); font-size:14.5px; font-family:inherit; }
+  .field input, .field select, .field textarea, .field textarea.one-line { width:100%; padding:11px 12px; border-radius:11px; border:1px solid var(--line); background:var(--bg-elevated); color:var(--text); font-size:14.5px; font-family:inherit; }
   .field textarea{ resize:vertical; min-height:56px; }
   .field-hint{ font-size:11px; color:var(--text-dim); margin-top:5px; line-height:1.4; }
   .field-warn{ font-size:11.5px; color:var(--amber); margin-top:5px; font-weight:600; }
@@ -222,7 +222,7 @@
   .save-btn{ background:linear-gradient(150deg, var(--green), var(--green-deep)); color:var(--on-accent); }
   /* v53: broj dana sa „Sačuvaj“ pored polja (kao prevodilac v99); boje dugmeta iz .save-btn svake teme */
   .save-row{ display:flex; gap:8px; align-items:stretch; }
-  .save-row input{ flex:1; min-width:0; }
+  .save-row input, .save-row textarea.one-line { flex:1; min-width:0; }
   .set-body .save-mini{ flex:none; padding:0 18px; border:none; border-radius:11px; font-size:14.5px; font-weight:700; font-family:inherit; cursor:pointer; }
   .set-body .save-mini:disabled{ opacity:.35; pointer-events:none; }
   .days-err{ display:none; font-size:12.5px; font-weight:600; color:var(--coral); margin-top:5px; }
@@ -381,7 +381,7 @@
 /* ================= ZAJEDNIČKO ZA TEME: PRIVATNO BANKARSTVO, CRNA KARTICA, KOŽNI ROKOVNIK ================= */
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) button,
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) input,
-:is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) textarea{ font-family:inherit; }
+:is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) textarea, :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) textarea.one-line { font-family:inherit; }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) :is(.icon-btn,.plus-btn,.send-btn,.sicon) .ic-emoji{ display:none; }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) :is(.icon-btn,.plus-btn,.send-btn) svg{ display:block; }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .sicon{ display:flex; color:var(--text-dim); }
@@ -415,7 +415,7 @@
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .bottom-bar{ left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); padding:8px; border-radius:34px; }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .plus-btn{ width:44px; height:44px; border:none; box-shadow:none; }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .entry-input-wrap{ background:transparent; border:none; padding-left:6px; }
-:is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .entry-input-wrap input:focus, :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .search-wrap input:focus{ outline:none; }
+:is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .entry-input-wrap input:focus, :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .search-wrap input:focus, :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .entry-input-wrap textarea.one-line:focus, :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .search-wrap textarea.one-line:focus { outline:none; }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .send-btn{ width:50px; height:50px; display:flex; align-items:center; justify-content:center; }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .chat-input-row .send-btn, :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .chat-input-row .entry-input-wrap{ }
 :is([data-theme="banka"],[data-theme="crna"],[data-theme="koza"]) .chat-input-row .entry-input-wrap{ background:var(--bg-card); border:1px solid var(--line); border-radius:24px; }
@@ -533,7 +533,7 @@ html[data-theme="ponoc"]{
   --group-bg:transparent; --group-text:#4A9D68;
   --shadow-card:0 3px 12px rgba(0,0,0,.4);
 }
-[data-theme="ponoc"] button, [data-theme="ponoc"] input, [data-theme="ponoc"] textarea, [data-theme="ponoc"] select{ font-family:inherit; }
+[data-theme="ponoc"] button, [data-theme="ponoc"] input, [data-theme="ponoc"] textarea, [data-theme="ponoc"] select, [data-theme="ponoc"] textarea.one-line { font-family:inherit; }
 /* zaglavlje */
 [data-theme="ponoc"] .topbar{ background:#000; border-bottom:1px solid var(--line); }
 [data-theme="ponoc"] .app-title{ font-size:24px; font-weight:600; color:var(--text); letter-spacing:.2px; }
@@ -576,7 +576,7 @@ html[data-theme="ponoc"]{
 [data-theme="ponoc"] .bottom-bar{ background:#000; border-top:1px solid var(--line); box-shadow:none; }
 [data-theme="ponoc"] .plus-btn{ background:#000; border:1px solid var(--line); color:var(--accent); box-shadow:none; }
 [data-theme="ponoc"] .entry-input-wrap{ background:#000; border:1px solid var(--line); border-radius:999px; }
-[data-theme="ponoc"] .entry-input-wrap input:focus, [data-theme="ponoc"] .search-wrap input:focus{ outline:none; }
+[data-theme="ponoc"] .entry-input-wrap input:focus, [data-theme="ponoc"] .search-wrap input:focus, [data-theme="ponoc"] .entry-input-wrap textarea.one-line:focus, [data-theme="ponoc"] .search-wrap textarea.one-line:focus { outline:none; }
 [data-theme="ponoc"] .entry-input-wrap:focus-within, [data-theme="ponoc"] .search-wrap:focus-within{ border-color:#2F6B45; }
 [data-theme="ponoc"] .send-btn{ width:54px; height:54px; display:flex; align-items:center; justify-content:center; background:var(--g-grad); color:var(--on-accent); box-shadow:0 4px 12px rgba(0,0,0,.35), var(--g-shine); }
 /* dugmad */
@@ -592,7 +592,7 @@ html[data-theme="ponoc"]{
 [data-theme="ponoc"] .set-tile:active{ background:var(--bg-elevated); }
 [data-theme="ponoc"] .theme-opt.on{ border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 [data-theme="ponoc"] .theme-opt.on .t-check{ background:var(--g-grad); border-color:var(--accent); }
-[data-theme="ponoc"] .field input, [data-theme="ponoc"] .field select, [data-theme="ponoc"] .field textarea{ background:#000; border:1px solid var(--line); }
+[data-theme="ponoc"] .field input, [data-theme="ponoc"] .field select, [data-theme="ponoc"] .field textarea, [data-theme="ponoc"] .field textarea.one-line { background:#000; border:1px solid var(--line); }
 /* detalji leka */
 [data-theme="ponoc"] .detail-hero{ background:#000; border-bottom:1px solid var(--line); }
 [data-theme="ponoc"] .detail-thumb{ background:var(--card-shine), var(--bg-card); border:1px solid var(--line); box-shadow:0 3px 12px rgba(0,0,0,.4); }
@@ -615,7 +615,7 @@ html[data-theme="ponoc"]{
 [data-theme="ponoc"], [data-theme="crna"]{ --focus-line:#6E7178; }
 .modal-backdrop .modal:not(.full){ border:1px solid color-mix(in srgb, var(--frame-acc) 60%, transparent); }
 .home-sheet{ border:1px solid color-mix(in srgb, var(--frame-acc) 60%, transparent); border-bottom:none; }
-input:focus, textarea:focus, select:focus{ outline:1.5px solid var(--focus-line) !important; outline-offset:-1px; }
+input:focus, textarea:focus, select:focus, textarea.one-line:focus { outline:1.5px solid var(--focus-line) !important; outline-offset:-1px; }
 :is(.search-wrap, .entry-input-wrap) :is(input,textarea):focus{ outline:none !important; }
 .search-wrap:focus-within, .entry-input-wrap:focus-within{ box-shadow:0 0 0 1.5px var(--focus-line) !important; }
 input::selection, textarea::selection{ background:color-mix(in srgb, var(--frame-acc) 40%, transparent); }
@@ -657,8 +657,8 @@ input::selection, textarea::selection{ background:color-mix(in srgb, var(--frame
 .tp-in-hint.bad{ color:var(--coral); font-weight:700; }
 .tp-x{ margin-top:12px; height:44px; border-radius:12px; border:none; background:none; width:100%; font:inherit; font-size:15px; color:var(--text-dim); font-weight:600; cursor:pointer; }
 /* v13: osenčeno polje — prazno, a stari tekst se vidi kao osenčen predlog (vidi wireBackspace) */
-.form-full input.pre-sel, .form-full textarea.pre-sel{ background:color-mix(in srgb, var(--green-deep) 20%, var(--bg)); }
-.form-full input.pre-sel::placeholder, .form-full textarea.pre-sel::placeholder{ color:var(--text); opacity:1; }
+.form-full input.pre-sel, .form-full textarea.pre-sel, .form-full textarea.one-line.pre-sel { background:color-mix(in srgb, var(--green-deep) 20%, var(--bg)); }
+.form-full input.pre-sel::placeholder, .form-full textarea.pre-sel::placeholder, .form-full textarea.one-line.pre-sel::placeholder { color:var(--text); opacity:1; }
 /* strelica na tastaturi posle poslednjeg polja stane na Sačuvaj: jasno uokvireno, dodir čuva */
 .form-full .ff-foot .save-btn:focus{ outline:3px solid var(--focus-line, var(--green-deep)) !important; outline-offset:3px; }
 .form-full .ff-del{ flex:none; height:36px; padding:0 14px; border-radius:18px; border:1px solid color-mix(in srgb, var(--coral) 55%, transparent); background:color-mix(in srgb, var(--coral) 14%, transparent); color:var(--coral); font-size:14px; font-weight:700; font-family:inherit; cursor:pointer; }
@@ -667,7 +667,7 @@ input::selection, textarea::selection{ background:color-mix(in srgb, var(--frame
 /* šta nije uneto (v25): crven naziv + crvena oznaka „nije uneto“, deblji crven okvir i bledocrvena unutrašnjost — za sva praćena polja */
 .field.miss > label{ color:var(--coral); }
 .field.miss > label .miss-tx{ display:inline-block; margin-left:6px; padding:1px 8px; border-radius:9px; background:var(--coral); color:#fff; font-size:11.5px; font-weight:700; line-height:1.5; }
-.form-full .field.miss input, .form-full .field.miss textarea, .form-full .field.miss .tp-field{ border:2px solid var(--coral); background:color-mix(in srgb, var(--coral) 12%, var(--bg-elevated)); box-shadow:none; }
+.form-full .field.miss input, .form-full .field.miss textarea, .form-full .field.miss .tp-field, .form-full .field.miss textarea.one-line { border:2px solid var(--coral); background:color-mix(in srgb, var(--coral) 12%, var(--bg-elevated)); box-shadow:none; }
 /* v26: red istorije klijenta u obrascu i zbir u prozoru istorije */
 .hist-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; text-align:left; margin:0 0 14px; padding:11px 13px; border-radius:12px; border:1px solid var(--line); background:var(--green-pale); color:var(--text); font:inherit; font-size:15px; cursor:pointer; }
 .hist-row .hs-sub{ display:block; font-size:13px; color:var(--text-dim); margin-top:2px; font-weight:400; }
@@ -683,9 +683,9 @@ input::selection, textarea::selection{ background:color-mix(in srgb, var(--frame
 /* prečnik: fiksno „R“ ispred broja; telefon: polje + dugmad 📞 (otvori Telefon) i 📋 (nalepi kopirano) */
 .r-wrap{ display:flex; align-items:center; gap:8px; }
 .r-wrap .r-pre{ font-size:17px; font-weight:700; color:var(--text-dim); }
-.r-wrap input{ flex:0 0 96px; width:96px; text-align:center; }
+.r-wrap input, .r-wrap textarea.one-line { flex:0 0 96px; width:96px; text-align:center; }
 .tel-row{ display:flex; gap:8px; align-items:stretch; }
-.tel-row input{ flex:1; min-width:0; }
+.tel-row input, .tel-row textarea.one-line { flex:1; min-width:0; }
 .tel-row .tel-btn{ flex:none; width:46px; border-radius:11px; border:1px solid var(--line); background:var(--bg-elevated); color:var(--text); font-size:19px; display:flex; align-items:center; justify-content:center; text-decoration:none; cursor:pointer; padding:0; }
 /* predlog redosleda u polju za unos (kao kartica): sitnije, da stane u jedan red */
 #manualInput::placeholder{ font-size:13px; letter-spacing:-.1px; }
@@ -745,7 +745,7 @@ body:not(.mi-rest) .entry-row-input:focus-within textarea{ white-space:pre-wrap;
 .grid-list .group-header{ grid-column:1 / -1; }
 .chat-item-chip .cic-icon.cic-time{ width:auto; min-width:44px; padding:0 6px; font-size:12.5px; font-weight:700; color:var(--text); }
 .zg-row2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.zg-row2 .field input{ min-width:0; }
+.zg-row2 .field input, .zg-row2 .field textarea.one-line { min-width:0; }
 /* v3: dani u omotaču (naslov + kartice) — ručke premeštaju samo unutar dana; prevlačenje ulevo kao ranije */
 .day-grp{ position:relative; }
 .day-grp > .med-card{ position:relative; z-index:1; touch-action:pan-y; }
@@ -803,7 +803,7 @@ html .topbar .backup-reminder-row{ margin-bottom:6px; }
 .sel3{ gap:8px !important; } .sel3 button{ font-size:13.5px; padding:0 6px; white-space:nowrap; }
 .sel3 .sel-back{ flex:1.25; background:var(--bg-elevated); color:var(--text) !important; border:1px solid var(--line); } .sel3 .sel-del{ flex:0 0 78px; }
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
-input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
+input,textarea,[contenteditable="true"], textarea.one-line {-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
 .cd-big{ position:relative; width:100%; aspect-ratio:4/3; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:var(--bg-elevated); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--text-dim); font-size:13.5px; text-align:center; padding:0; }
 .cd-big img{ width:100%; height:100%; object-fit:cover; display:block; }
 /* v5: traka slika — prati prst, glatko klizi (kartica i pregled); ★ = profilna */
@@ -889,10 +889,10 @@ body.noting .vw-screen, body.noting .cam-screen{ top:var(--note-h); }
 .zf #formWarn .field-warn{ margin:0 !important; }
 .zf .field{ margin:0; min-width:0; background:var(--bg-elevated); border:1px solid var(--line); border-radius:11px; padding:5px 12px 6px; box-sizing:border-box; cursor:text; }
 .zf .field > label, .zf .zf-nap .cd-lbl label{ font-size:11px; line-height:14px; margin:0; font-weight:700; color:var(--text-dim); display:block; }
-.zf .field input, .zf .field .tp-field{ display:block; width:100%; border:none !important; background:transparent !important; box-shadow:none !important; padding:0; margin:0; height:24px; line-height:24px; font-size:16px; color:var(--text); border-radius:0; font-family:inherit; text-align:left; outline:none; }
-.zf .field input.pre-sel{ background:color-mix(in srgb, var(--green-deep) 20%, transparent) !important; }
+.zf .field input, .zf .field .tp-field, .zf .field textarea.one-line { display:block; width:100%; border:none !important; background:transparent !important; box-shadow:none !important; padding:0; margin:0; height:24px; line-height:24px; font-size:16px; color:var(--text); border-radius:0; font-family:inherit; text-align:left; outline:none; }
+.zf .field input.pre-sel, .zf .field textarea.one-line.pre-sel { background:color-mix(in srgb, var(--green-deep) 20%, transparent) !important; }
 .zf .field .tp-field.empty{ color:var(--text-dim); }
-.zf .field[data-k="iznos"] input{ font-size:18px; font-weight:800; }
+.zf .field[data-k="iznos"] input, .zf .field[data-k="iznos"] textarea.one-line { font-size:18px; font-weight:800; }
 .zf .r-wrap{ display:flex; align-items:center; gap:4px; }
 .zf .r-wrap .r-pre{ font-size:16px; font-weight:700; color:var(--text-dim); margin:0; }
 .zf .zf-row{ display:flex; gap:6px; }
@@ -919,7 +919,7 @@ body.noting .vw-screen, body.noting .cam-screen{ top:var(--note-h); }
 .ret-car img, .ret-car .ret-noimg{ width:64px; height:48px; border-radius:9px; object-fit:cover; flex:none; display:flex; align-items:center; justify-content:center; background:var(--bg-card); font-size:24px; }
 .ret-car .hs-sub{ display:block; font-size:12.5px; color:var(--text-dim); margin-top:2px; }
 .zf .cd-opis{ margin:0 2px; }
-.zf .field input:focus, .zf .field textarea:focus{ outline:none !important; }
+.zf .field input:focus, .zf .field textarea:focus, .zf .field textarea.one-line:focus { outline:none !important; }
 .zf .field:focus-within{ border-color:var(--focus-line); box-shadow:inset 0 0 0 1px var(--focus-line); }
 .zf.nap-full .zf-nap:focus-within{ box-shadow:none; }
 .zf.nap-full .zf-nap textarea:focus{ outline:1.5px solid var(--focus-line) !important; outline-offset:-1px; }
@@ -937,9 +937,9 @@ body.noting .vw-screen, body.noting .cam-screen{ top:var(--note-h); }
 .zf .field.zf-flash, .hk .hk-data .field.zf-flash, .hk .hk-sez .field.zf-flash, .hk .hf-row .field.zf-flash{ border-color:var(--frame-acc); box-shadow:inset 0 0 0 1px var(--frame-acc), 0 0 0 3px color-mix(in srgb, var(--frame-acc) 28%, transparent); animation:zfPuls .6s ease-out; }
 .zf .field.no-puls:focus-within{ animation:none; }
 /* v64 (Zoran 21.11.): pri ↶ ↷ samo okvir prelazi na vraćeno polje, bez treperenja; treperi samo kad sam prelaziš iz polja u polje */
-.ur-tiho .field, .ur-tiho .hk-god input{ animation:none !important; }
+.ur-tiho .field, .ur-tiho .hk-god input, .ur-tiho .hk-god textarea.one-line { animation:none !important; }
 .hk .fel.hk-fel-t.zf-flash button{ border-color:var(--frame-acc); box-shadow:0 0 0 3px color-mix(in srgb, var(--frame-acc) 28%, transparent); animation:zfPuls .6s ease-out; }
-.hk .hk-god.zf-flash input{ border-color:var(--frame-acc); box-shadow:0 0 0 3px color-mix(in srgb, var(--frame-acc) 28%, transparent); animation:zfPuls .6s ease-out; }
+.hk .hk-god.zf-flash input, .hk .hk-god.zf-flash textarea.one-line { border-color:var(--frame-acc); box-shadow:0 0 0 3px color-mix(in srgb, var(--frame-acc) 28%, transparent); animation:zfPuls .6s ease-out; }
 @media (prefers-reduced-motion: reduce){ .zf .field:focus-within{ animation:none; } }
 /* v62: ista oznaka i za samostalna polja (glavni unos, pretrage, ručni unos sata, API ključ, ime slike) — bez pulsa,
    jer se u njima ne prelazi iz polja u polje. Zamenjuje „mirno sivo“ iz v41. */
@@ -948,7 +948,7 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .search-wrap:focus-within, .entry-input-wrap:focus-within{ box-shadow:inset 0 0 0 2px var(--frame-acc), 0 0 0 3px var(--focus-ring) !important; }
 .entry-row-input:focus-within .entry-input-wrap{ outline:none; }
 :is(.search-wrap, .entry-input-wrap) :is(input,textarea):focus{ box-shadow:none !important; }
-.vw-name input:focus{ outline:none !important; box-shadow:none; }
+.vw-name input:focus, .vw-name textarea.one-line:focus { outline:none !important; box-shadow:none; }
 .vw-name:focus-within{ border-radius:8px; box-shadow:0 0 0 2px rgba(255,255,255,.75), 0 0 0 5px rgba(255,255,255,.18); }
 .tp-b{ position:relative; }
 .tp-b.busy:not(.on){ background:color-mix(in srgb, var(--amber) 20%, var(--bg)); border-color:color-mix(in srgb, var(--amber) 55%, var(--line)); }
@@ -966,12 +966,12 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .zf.nap-full .nap-back{ display:flex; }
 .zf.nap-full .zf-nap .cd-lbl > label{ flex:1; }
 
-.zf .field input, .zf .field .tp-field, .zf .field input[type="date"]{ height:24px !important; min-height:0 !important; padding:0 !important; line-height:24px; font-size:16px !important; border-radius:0 !important; -webkit-appearance:none; appearance:none; }
+.zf .field input, .zf .field .tp-field, .zf .field input[type="date"], .zf .field textarea.one-line { height:24px !important; min-height:0 !important; padding:0 !important; line-height:24px; font-size:16px !important; border-radius:0 !important; -webkit-appearance:none; appearance:none; }
 .zf .field input[type="date"]::-webkit-calendar-picker-indicator{ margin:0; padding:0; opacity:.6; }
 .zf #fIznos{ font-size:18px !important; font-weight:800; }
-.zf .r-wrap input{ flex:1 1 auto; width:auto; text-align:left; }
+.zf .r-wrap input, .zf .r-wrap textarea.one-line { flex:1 1 auto; width:auto; text-align:left; }
 .zf .r-wrap{ gap:2px; }
-.zf .field.miss input, .zf .field.miss textarea, .zf .field.miss .tp-field{ border:none !important; background:transparent !important; box-shadow:none !important; }
+.zf .field.miss input, .zf .field.miss textarea, .zf .field.miss .tp-field, .zf .field.miss textarea.one-line { border:none !important; background:transparent !important; box-shadow:none !important; }
 .zf .zf-ib{ border:1px solid var(--line); background:var(--bg-elevated); color:var(--text); cursor:pointer; padding:0; font-family:inherit; }
 .zf .hist-row{ margin:0; padding:6px 12px; gap:8px; }
 .zf .hist-row > span:first-child{ min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; }
@@ -1046,9 +1046,9 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .ks-sub{ font-size:13.5px; color:var(--text-dim); margin:6px 4px 10px; min-height:18px; }
 .ks-in{ display:flex; gap:8px; margin-bottom:6px; align-items:flex-end; }
 .ks-l{ display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:700; letter-spacing:.04em; color:var(--text-dim); min-width:0; }
-.ks-l.a{ width:110px; flex:none; } .ks-l.o{ flex:1; } .ks-l input{ width:100%; }
+.ks-l.a{ width:110px; flex:none; } .ks-l.o{ flex:1; } .ks-l input, .ks-l textarea.one-line { width:100%; }
 .ks .ks-in .ks-l{ font-size:12px; font-weight:700; letter-spacing:.04em; color:var(--text-dim); text-transform:uppercase; font-family:inherit; line-height:16px; margin:0; padding:0; }
-.ks .ks-in .ks-l input{ margin:0 !important; height:50px !important; }
+.ks .ks-in .ks-l input, .ks .ks-in .ks-l textarea.one-line { margin:0 !important; height:50px !important; }
 .ks-in textarea{ min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:18px; background:var(--pearl,var(--bg-card)); color:var(--text); font-family:inherit; box-sizing:border-box; }
 .ks-in textarea.a{ font-weight:800; } .ks-in textarea.o{ font-size:16px; }
 .ks-in textarea:focus{ outline:2px solid var(--green-deep); outline-offset:-1px; }
@@ -1095,8 +1095,8 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .vw-top{ gap:12px; } .vw-top b{ flex:none; }
 .vw-name{ flex:1; min-width:0; display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:12px; background:#1c1c1c; border:1px solid #444; color:#fff; touch-action:auto; }
 .vw-name .t{ flex:1; min-width:0; } .vw-name small{ display:block; color:#aaa; font-size:12px; }
-.vw-name input{ width:100%; background:transparent; border:none; outline:none; color:#fff; font-size:17px; font-family:inherit; padding:0; }
-.vw-name input::placeholder{ color:#777; } .vw-name .ed{ color:#ccc; font-size:18px; }
+.vw-name input, .vw-name textarea.one-line { width:100%; background:transparent; border:none; outline:none; color:#fff; font-size:17px; font-family:inherit; padding:0; }
+.vw-name input::placeholder, .vw-name textarea.one-line::placeholder { color:#777; } .vw-name .ed{ color:#ccc; font-size:18px; }
 .hf-nap{ cursor:text; } .hf-nap-t{ font-size:16px; line-height:1.4; white-space:pre-wrap; word-break:break-word; color:var(--text); min-height:22px; padding-top:2px; } .hf-nap-t .ph{ color:var(--text-dim); }
 .hl .hl-sq{ justify-content:flex-start; gap:8px; margin:0 0 12px; } .hl .hl-q[hidden]{ display:none; } .hl .hl-q{ margin:0 0 10px; }
 .hs-sec{ font-size:12px; font-weight:800; letter-spacing:.05em; margin:12px 2px 6px; }
@@ -1180,7 +1180,7 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .hk .hf-row.l{ border-color:var(--sez-l-line); border-left-color:var(--sez-l-bar); background:var(--sez-l); }
 .hk .hf-row .field{ border-color:color-mix(in srgb, var(--text) 18%, var(--line)); }
 .hk .hf-row.z .hf-tag{ color:var(--sez-z-t); }
-.hk .hf-row input[id$="_hotel"], .hk .hf-row input[id$="_zamena"]{ font-weight:700; }
+.hk .hf-row input[id$="_hotel"], .hk .hf-row input[id$="_zamena"], .hk .hf-row textarea.one-line[id$="_hotel"], .hk .hf-row textarea.one-line[id$="_zamena"] { font-weight:700; }
 /* v52 predlog 2: tamnija nijansa pozadine oko zbira i kao traka između kartica (samo gde se vidi razmak) */
 .hk{ --fin-band:color-mix(in srgb, var(--text) 13%, var(--bg)); }
 .hk .hk-sum{ background:var(--fin-band); padding:15px 14px; border-radius:18px; }
@@ -1240,7 +1240,7 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .hk.hk-sel .hf-grp.on .hf-mk{ background:#C0392B; border-color:#C0392B; }
 .hk .hf-grp.on{ box-shadow:inset 0 0 0 4px #C0392B, 0 2px 6px rgba(0,0,0,.10); }
 .hk .hf-grp.on::after{ content:''; position:absolute; inset:0; border:4px solid #C0392B; border-radius:15px; pointer-events:none; z-index:4; }
-.hk.hk-sel .hf-grp input, .hk.hk-sel .hf-grp .field, .hk.hk-sel .hf-add{ pointer-events:none; }
+.hk.hk-sel .hf-grp input, .hk.hk-sel .hf-grp .field, .hk.hk-sel .hf-add, .hk.hk-sel .hf-grp textarea.one-line { pointer-events:none; }
 .hk.hk-sel .hf-add{ opacity:.4; }
 .hk-selbar{ display:flex; align-items:center; gap:12px; padding:10px 16px 6px; min-height:56px; flex:none; }
 .hk-selbar button{ background:none; border:none; font-family:inherit; cursor:pointer; color:var(--text); }
@@ -1299,8 +1299,8 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .hk .fel.hk-fel-t{ padding:0; gap:4px; text-transform:none; letter-spacing:0; }
 .hk .fel.hk-fel-t button{ flex:none; width:58px; height:30px; padding:0; font-size:14px; font-weight:600; }
 .hk .hk-god label{ font-size:11.5px; font-weight:800; margin:0; }
-.hk .hk-god input{ width:62px; height:30px; padding:0 8px; border-radius:9px; border:1.5px solid color-mix(in srgb, var(--text) 18%, var(--line)); background:var(--pearl); color:var(--text); font:inherit; font-size:16px; font-weight:600; letter-spacing:0; text-align:center; box-sizing:border-box; outline:none; }
-.hk .field.ai-fill, .hk .hk-god.ai-fill input{ border-color:var(--green-deep) !important; box-shadow:0 0 0 2px color-mix(in srgb, var(--green-deep) 35%, transparent) !important; }
+.hk .hk-god input, .hk .hk-god textarea.one-line { width:62px; height:30px; padding:0 8px; border-radius:9px; border:1.5px solid color-mix(in srgb, var(--text) 18%, var(--line)); background:var(--pearl); color:var(--text); font:inherit; font-size:16px; font-weight:600; letter-spacing:0; text-align:center; box-sizing:border-box; outline:none; }
+.hk .field.ai-fill, .hk .hk-god.ai-fill input, .hk .hk-god.ai-fill textarea.one-line { border-color:var(--green-deep) !important; box-shadow:0 0 0 2px color-mix(in srgb, var(--green-deep) 35%, transparent) !important; }
 /* v62: aktivno polje u hotel kartici — posle hotelskih pravila okvira, da ih ne pregaze */
 .hk .field:focus-within, .hk .hk-data .field:focus-within, .hk .hk-sez .field:focus-within, .hk .hf-row .field:focus-within{ border-color:var(--frame-acc); background:color-mix(in srgb, var(--frame-acc) 7%, var(--pearl)); box-shadow:inset 0 0 0 1px var(--frame-acc), 0 0 0 3px color-mix(in srgb, var(--frame-acc) 28%, transparent); }
 
@@ -1319,6 +1319,9 @@ input.eu-date{ color:transparent !important; -webkit-text-fill-color:transparent
 input.eu-date::-webkit-datetime-edit{ opacity:0; }
 .eu-txt{ position:absolute; left:0; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--text); white-space:nowrap; font:inherit; }
 .eu-txt.ph{ color:var(--text-dim); }
+
+/* v89 (Zoran 2.12., kao Stanje guma v18): jednoredna polja su textarea.one-line — Chrome tada ne pokazuje traku 🔑💳📍 iznad tastature */
+textarea.one-line, .field textarea.one-line, .zf .field textarea.one-line, .form-full textarea.one-line{ resize:none !important; min-height:0 !important; overflow:hidden !important; white-space:pre !important; overflow-wrap:normal !important; display:block; box-sizing:border-box; }
 </style>
 </head>
 <body>
@@ -2076,7 +2079,7 @@ function renderViewer(){
   if(vwMk) return renderMark(el);   /* v75: označavanje strelicom */
   const n = picArr().length;
   /* v50 (Zoran 19.11.): naziv u gornjem redu sa brojem slika i korpom, bez naslova */
-  el.innerHTML = '<div class="vw-top"><label class="vw-name" onclick="event.stopPropagation()"><span class="t"><input id="vwName" type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done" placeholder="naziv slike" onchange="viewerNaziv(this.value, +this.dataset.i)" onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); this.blur(); }"></span><span class="ed">✎</span></label>'+
+  el.innerHTML = '<div class="vw-top"><label class="vw-name" onclick="event.stopPropagation()"><span class="t"><textarea rows="1" wrap="off" class="one-line" id="vwName" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done" placeholder="naziv slike" onchange="viewerNaziv(this.value, +this.dataset.i)" onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); this.blur(); }"></textarea></span><span class="ed">✎</span></label>'+
     '<b id="vwCnt"></b><button class="cam-btn vw-del" onclick="viewerDelete()" aria-label="Obriši sliku">🗑</button></div>'+
     '<div class="vw-img">'+stripHtml(picArr(), 'contain')+'</div>'+
     '<div class="vw-bot"><div class="vw-btns"><button class="vw-prof" id="vwProf" onclick="viewerSetProfile()"></button>'+
@@ -2595,7 +2598,7 @@ function renderHotelList(){
     '<button class="modal-close-x" onclick="closeHotelList()" aria-label="Zatvori">✕</button></div>'+
     /* v66 (Zoran 21.11.): kvadrati, traka sezone i pretraga zamrznuti — van dela koji se pomera, pomera se samo spisak */
     '<div class="hl-top"><div class="home-sq-row hl-sq">'+sq+'</div><div class="hs-season">'+info+'</div>'+
-    '<input class="hl-q" id="hlQ" type="search" autocomplete="off" '+(hlSearch?'':'hidden ')+'placeholder="'+ph+'" oninput="hlQuery=this.value; renderHotelList()"></div>'+
+    '<textarea rows="1" wrap="off" class="hl-q one-line" id="hlQ" autocomplete="off" '+(hlSearch?'':'hidden ')+'placeholder="'+ph+'" oninput="hlQuery=this.value; renderHotelList()"></textarea></div>'+
     '<div class="ff-body hl-body"><div class="hl-list">'+html+'</div></div></div>';
   wireHotelList();
 }
@@ -2773,7 +2776,7 @@ function openHotelPick(){
   hpQuery = '';
   const b = document.createElement('div'); b.className='modal-backdrop'; b.id='hpBackdrop';
   b.innerHTML = '<div class="modal form-full zf hl"><div class="ff-head"><h2 class="serif">Ko ostavlja gume?</h2><button class="modal-close-x" onclick="closeOverlay(hpCloseFn)" aria-label="Zatvori">✕</button></div>'+
-    '<div class="ff-body hl-body"><input class="hl-q" id="hpQ" type="search" autocomplete="off" placeholder="Traži klijenta: ime, auto, registracija, telefon" oninput="hpQuery=this.value; renderHotelPick()">'+
+    '<div class="ff-body hl-body"><textarea rows="1" wrap="off" class="hl-q one-line" id="hpQ" autocomplete="off" placeholder="Traži klijenta: ime, auto, registracija, telefon" oninput="hpQuery=this.value; renderHotelPick()"></textarea>'+
     '<button type="button" class="hp-empty" onclick="hotelPickGo(null)">＋ Prazna kartica (klijent koji nema termin)</button><div class="hp-list"></div></div></div>';
   document.body.appendChild(b);
   hpCloseFn = ()=>{ const x = document.getElementById('hpBackdrop'); if(x) x.remove(); hpCloseFn = null; };
@@ -3047,7 +3050,9 @@ function renderHotelCard(){
   const b = document.getElementById('hkBackdrop'); if(!b || !hkDraft) return;
   const d = hkDraft, h = hkId ? hotel.find(x=>x.id===hkId) : null;
   const F = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"';
-  const FB = (k, l, st, type, extra)=> '<div class="field" data-k="'+k+'"'+(st?' style="'+st+'"':'')+' onclick="zfFocus(event,this)"><label>'+l+'</label><input id="hk_'+k+'" type="'+(type||'text')+'" '+(k==='tablica' ? F.replace('autocapitalize="off"','autocapitalize="characters"') : F)+' value="'+escapeHtml(d[k]==null?'':d[k])+'"'+(/oninput=/.test(extra||'') ? '' : ' oninput="hkSet(\''+k+'\', this.value)"')+(extra||'')+'></div>';
+  const FB = (k, l, st, type, extra)=> '<div class="field" data-k="'+k+'"'+(st?' style="'+st+'"':'')+' onclick="zfFocus(event,this)"><label>'+l+'</label>'+(type==='date'
+    ? '<input id="hk_'+k+'" type="date" '+F+' value="'+escapeHtml(d[k]==null?'':d[k])+'"'+(/oninput=/.test(extra||'') ? '' : ' oninput="hkSet(\''+k+'\', this.value)"')+(extra||'')+'>'
+    : '<textarea rows="1" wrap="off" class="one-line" id="hk_'+k+'" '+(k==='tablica' ? F.replace('autocapitalize="off"','autocapitalize="characters"') : F)+(/oninput=/.test(extra||'') ? '' : ' oninput="hkSet(\''+k+'\', this.value)"')+(extra||'')+'>'+escapeHtml(d[k]==null?'':d[k])+'</textarea>')+'</div>';   /* v89: textarea.one-line — bez Chrome trake 🔑💳📍 */
   /* v47 (Zoran 18.11.): dimenzija = brojevna tastatura; kucaš samo cifre (2156517), aplikacija upisuje 215/65 R17 */
   const DIMX = k=> ' inputmode="numeric" oninput="dimInput(this,event,\''+k+'\')"';
   /* registracija: tastatura odmah velika slova */
@@ -3069,8 +3074,8 @@ function renderHotelCard(){
       '<div class="field hk-adr" data-k="adresa" onclick="zfFocus(event,this)"><label>Adresa</label><textarea id="hk_adresa" rows="1" '+F+' onfocus="hkAdrGrow(this,true)" onblur="hkAdrGrow(this,false)" oninput="this.value=this.value.replace(/[\\r\\n]+/g,\' \'); hkSet(\'adresa\', this.value); hkAdrGrow(this,true)">'+escapeHtml(d.adresa||'')+'</textarea></div></div>'+
     '<div class="zf-row">'+FB('telefon','Telefon','','tel',' inputmode="tel"')+FB('mesto','Mesto (broj)','','text',' inputmode="numeric"')+'</div>'+
     '<div class="zf-row">'+FB('auto','Auto')+FB('tablica','Registracija')+'</div>'+
-    '<div class="hk-sez l"><div class="hk-sez-t"><span>☀️ Letnje</span><span class="hk-sez-d">'+fel('felnaL')+'<span class="hk-god" onclick="zfFocus(event,this)"><label for="hk_godL">God.</label><input id="hk_godL" '+F+' inputmode="numeric" maxlength="4" value="'+escapeHtml(d.godL||'')+'" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,4); hkSet(\'godL\', this.value)"></span></span>'+'</div><div class="zf-row">'+FB('dimL','Dimenzija','','text',DIMX('dimL'))+FB('letnje','Brend')+'</div></div>'+
-    '<div class="hk-sez z"><div class="hk-sez-t"><span>❄️ Zimske</span><span class="hk-sez-d">'+fel('felnaZ')+'<span class="hk-god" onclick="zfFocus(event,this)"><label for="hk_godZ">God.</label><input id="hk_godZ" '+F+' inputmode="numeric" maxlength="4" value="'+escapeHtml(d.godZ||'')+'" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,4); hkSet(\'godZ\', this.value)"></span></span>'+'</div><div class="zf-row">'+FB('dimZ','Dimenzija','','text',DIMX('dimZ'))+FB('zimske','Brend')+'</div></div>'+
+    '<div class="hk-sez l"><div class="hk-sez-t"><span>☀️ Letnje</span><span class="hk-sez-d">'+fel('felnaL')+'<span class="hk-god" onclick="zfFocus(event,this)"><label for="hk_godL">God.</label><textarea rows="1" wrap="off" class="one-line" id="hk_godL" '+F+' inputmode="numeric" maxlength="4" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,4); hkSet(\'godL\', this.value)">'+escapeHtml(d.godL||'')+'</textarea></span></span>'+'</div><div class="zf-row">'+FB('dimL','Dimenzija','','text',DIMX('dimL'))+FB('letnje','Brend')+'</div></div>'+
+    '<div class="hk-sez z"><div class="hk-sez-t"><span>❄️ Zimske</span><span class="hk-sez-d">'+fel('felnaZ')+'<span class="hk-god" onclick="zfFocus(event,this)"><label for="hk_godZ">God.</label><textarea rows="1" wrap="off" class="one-line" id="hk_godZ" '+F+' inputmode="numeric" maxlength="4" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,4); hkSet(\'godZ\', this.value)">'+escapeHtml(d.godZ||'')+'</textarea></span></span>'+'</div><div class="zf-row">'+FB('dimZ','Dimenzija','','text',DIMX('dimZ'))+FB('zimske','Brend')+'</div></div>'+
     '<div class="field"><label>Status</label>'+seg('status',[['aktivan','Aktivan'],['sporno','⚠ Sporno'],['zavrseno','✓ Završeno']])+'</div>'+
     '<div class="field"><label>Kod nas su</label>'+seg('kod',[['letnje','☀️ Letnje'],['zimske','❄️ Zimske'],['','Ništa']])+'</div>'+
     '<div class="zf-row">'+FB('od','U hotelu od','','date')+FB('cena','Cena mesečno','','text',' inputmode="numeric"')+'</div>'+
@@ -3276,7 +3281,9 @@ function hkSumHtml(){
 function hkFinHtml(){
   const f = hkDraft.fin || [];
   const F = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"';
-  const fld = (i, k, l, st, attr)=> '<div class="field" style="'+(st||'')+'" onclick="zfFocus(event,this)"><label>'+l+'</label><input id="hf_'+i+'_'+k+'" '+(attr||'type="text" '+F)+' value="'+escapeHtml(k==='hotel'||k==='zamena' ? fmtBroj(normIznos(f[i][k])) : (f[i][k]||''))+'" oninput="hkFinSet('+i+',\''+k+'\', this.value)"></div>';
+  const fld = (i, k, l, st, attr)=> '<div class="field" style="'+(st||'')+'" onclick="zfFocus(event,this)"><label>'+l+'</label>'+(/type="date"/.test(attr||'')
+    ? '<input id="hf_'+i+'_'+k+'" '+attr+' value="'+escapeHtml(f[i][k]||'')+'" oninput="hkFinSet('+i+',\''+k+'\', this.value)">'
+    : '<textarea rows="1" wrap="off" class="one-line" id="hf_'+i+'_'+k+'" '+(attr||F).replace(/\s*type="text"/,'')+' oninput="hkFinSet('+i+',\''+k+'\', this.value)">'+escapeHtml(k==='hotel'||k==='zamena' ? fmtBroj(normIznos(f[i][k])) : (f[i][k]||''))+'</textarea>')+'</div>';   /* v89 */
   /* v44: redovi po sezonama — naslov sezone sa zbirom, zima plavo, leto žuto */
   const sz = r=> sezona(/^\d{4}-\d{2}-\d{2}$/.test(r.datum||'') ? r.datum : todayISO());
   const sum = n=> f.filter(r=>sz(r).naziv===n).reduce((a,r)=>a+(normIznos(r.hotel)||0)+(normIznos(r.zamena)||0), 0);
@@ -4011,7 +4018,7 @@ function render(){
     '<button class="icon-btn" onclick="openSettings()" title="Podešavanja">'+ic('⚙','gear')+'</button>'+
     '</div>'+
     (searchOpen && !selMode
-      ? '<div class="search-wrap home-search"><span class="sicon">'+ic('🔍','search')+'</span><input id="searchInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Pretraži ime, auto, telefon, napomenu..." value="'+escapeHtml(searchQuery)+'" oninput="setSearch(this.value)" autofocus><button class="search-x" onclick="toggleSearch()" aria-label="Zatvori pretragu">✕</button></div>'
+      ? '<div class="search-wrap home-search"><span class="sicon">'+ic('🔍','search')+'</span><textarea rows="1" wrap="off" class="one-line" id="searchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Pretraži ime, auto, telefon, napomenu..." oninput="setSearch(this.value)" autofocus>'+escapeHtml(searchQuery)+'</textarea><button class="search-x" onclick="toggleSearch()" aria-label="Zatvori pretragu">✕</button></div>'
       : sqRow)+sumStrip+   /* v24 (Zoran 31.10.): zbir u zaglavlju — ostaje gore pri pomeranju spiska */
     '</div>'+
     '<div class="list-area">'+listHtml+'</div>'+bottom;
@@ -4232,7 +4239,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 88; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 89; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5073,7 +5080,7 @@ function renderTimePicker(){
   const hList = hl.length ? '<div class="tp-busy">Zauzeto: '+hl.map(x=>escapeHtml(x.vreme+' '+(x.ime||'bez imena'))).join(' · ')+'</div>' : '';
   if(tpKb){
     b.innerHTML = '<div class="tp"><div class="tp-head"><span class="t">Tačno vreme</span><span class="v" id="tpInV">--:--</span></div>'+
-      '<div class="tp-in-row"><input id="tpIn" class="tp-in" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="tpInInput()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();tpInApply();}">'+
+      '<div class="tp-in-row"><textarea rows="1" wrap="off" id="tpIn" class="tp-in one-line" inputmode="numeric" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="tpInInput()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();tpInApply();}"></textarea>'+
       '<button type="button" class="tp-in-ok" id="tpInOk" onclick="tpInApply()" disabled>Upiši</button></div>'+
       '<div class="tp-in-hint" id="tpInHint">Ukucaj sat i minute, 24 sata: 1035 = 10:35, 9 = 09:00</div>'+
       '<button type="button" class="tp-x" onclick="tpKbSet(false)">Nazad na sate</button></div>';
@@ -5292,20 +5299,20 @@ function renderItemForm(){
     FB('datum','req', L('datum','Datum',1)+'<input id="fDatum" type="date" value="'+v('datum')+'" oninput="updateDraft(\'datum\',this.value)" onchange="onDatumChange(this)">')+
     FB('vreme','req', L('vreme','U koliko sati',1)+'<button type="button" id="fVreme" class="tp-field'+(formDraft.vreme?'':' empty')+'" onclick="openTimePicker()">'+(formDraft.vreme ? escapeHtml(formDraft.vreme) : 'izaberi')+'</button>')+
     '</div>'+
-    FB('ime','req', L('ime','Ime i prezime',1)+'<input id="fIme" type="text" '+F+' value="'+v('ime')+'" oninput="updateDraft(\'ime\',this.value)" onchange="checkReturnClientInForm(false)">')+
-    FB('auto','', L('auto','Auto model')+'<input id="fAuto" type="text" '+F+' value="'+v('auto')+'" oninput="updateDraft(\'auto\',this.value)">')+
+    FB('ime','req', L('ime','Ime i prezime',1)+'<textarea rows="1" wrap="off" class="one-line" id="fIme" '+F+' oninput="updateDraft(\'ime\',this.value)" onchange="checkReturnClientInForm(false)">'+v('ime')+'</textarea>')+
+    FB('auto','', L('auto','Auto model')+'<textarea rows="1" wrap="off" class="one-line" id="fAuto" '+F+' oninput="updateDraft(\'auto\',this.value)">'+v('auto')+'</textarea>')+
     '<div class="zf-row">'+
     FB('dimenzije','zf-w', L('dimenzije','Prečnik')+'<div class="r-wrap"><span class="r-pre">R</span>'+
-      '<input id="fDimR" type="text" inputmode="decimal" '+F+' value="'+escapeHtml(rimOf(formDraft.dimenzije))+'" oninput="onRimInput(this,event)"></div>')+
-    FB('tablica','', L('tablica','Registracija')+'<input id="fTab" type="text" '+F.replace('autocapitalize="off"','autocapitalize="characters"')+' value="'+v('tablica')+'" oninput="updateDraft(\'tablica\',this.value)" onchange="hotelRecheck()">')+
+      '<textarea rows="1" wrap="off" class="one-line" id="fDimR" inputmode="decimal" '+F+' oninput="onRimInput(this,event)">'+escapeHtml(rimOf(formDraft.dimenzije))+'</textarea></div>')+
+    FB('tablica','', L('tablica','Registracija')+'<textarea rows="1" wrap="off" class="one-line" id="fTab" '+F.replace('autocapitalize="off"','autocapitalize="characters"')+' oninput="updateDraft(\'tablica\',this.value)" onchange="hotelRecheck()">'+v('tablica')+'</textarea>')+
     '</div>'+
     (hs ? '<div class="zf-row">'+
-      FB('iznos','', L('iznos','Zamena')+'<input id="fZam" type="text" inputmode="numeric" '+F+' value="'+escapeHtml(fmtThou(zamV))+'" oninput="onZamInput(this,event)">')+
-      FB('hotelIznos','', L('hotelIznos','Hotel ('+hotelMeseci(hc, normDatum(formDraft.datum)||todayISO())+' mes. × '+hc.cena+')')+'<input id="fHot" type="text" inputmode="numeric" '+F+' value="'+escapeHtml(fmtThou(formDraft.hotelIznos))+'" oninput="onHotInput(this,event)">')+
+      FB('iznos','', L('iznos','Zamena')+'<textarea rows="1" wrap="off" class="one-line" id="fZam" inputmode="numeric" '+F+' oninput="onZamInput(this,event)">'+escapeHtml(fmtThou(zamV))+'</textarea>')+
+      FB('hotelIznos','', L('hotelIznos','Hotel ('+hotelMeseci(hc, normDatum(formDraft.datum)||todayISO())+' mes. × '+hc.cena+')')+'<textarea rows="1" wrap="off" class="one-line" id="fHot" inputmode="numeric" '+F+' oninput="onHotInput(this,event)">'+escapeHtml(fmtThou(formDraft.hotelIznos))+'</textarea>')+
       '<div class="field zf-uk" style="flex:0 0 28%"><label>Ukupno</label><div class="zf-ukv" id="fUk">'+escapeHtml(fmtIznos(normIznos(formDraft.iznos)||0))+'</div></div>'+
       '</div><div class="zf-row">' : '<div class="zf-row">'+
-      FB('iznos','zf-w', L('iznos','Iznos (din)')+'<input id="fIznos" type="text" inputmode="numeric" '+F+' value="'+escapeHtml(fmtThou(formDraft.iznos))+'" oninput="onIznosInput(this,event)">'))+
-    FB('telefon','', L('telefon','Telefon')+'<input id="fTel" type="tel" inputmode="tel" '+F+' value="'+v('telefon')+'" oninput="updateDraft(\'telefon\',this.value)" onchange="hotelRecheck()">')+
+      FB('iznos','zf-w', L('iznos','Iznos (din)')+'<textarea rows="1" wrap="off" class="one-line" id="fIznos" inputmode="numeric" '+F+' oninput="onIznosInput(this,event)">'+escapeHtml(fmtThou(formDraft.iznos))+'</textarea>'))+
+    FB('telefon','', L('telefon','Telefon')+'<textarea rows="1" wrap="off" class="one-line" id="fTel" inputmode="tel" '+F+' oninput="updateDraft(\'telefon\',this.value)" onchange="hotelRecheck()">'+v('telefon')+'</textarea>')+
     telBtnsHtml()+
     '</div>'+
     '<div class="field zf-nap" data-k="napomena"><div class="cd-lbl"><button type="button" class="nap-back" onclick="collapseNap()" aria-label="Nazad">'+HOME_IC.back+'</button>'+L('napomena','Napomena')+
@@ -5373,6 +5380,26 @@ function openHistItem(id){
   renderItemForm();
 }
 const FORM_ORDER = ['fIme','fAuto','fDimR','fTab','fIznos','fTel'];   /* v36: posle telefona → Sačuvaj; napomena dodirom */
+/* v89: jednoredna polja (textarea.one-line) — Enter ne pravi novi red: prvo radi sopstveni onkeydown polja (npr. formEnterKey,
+   kasa), a ako ga nema → sledeće vidljivo polje u istom prozoru, na poslednjem se tastatura spušta. Gboard ponekad ne pošalje
+   keydown za Enter, nego samo beforeinput „insertLineBreak“ — tada se Enter pošalje polju veštački. Nalepljen novi red → razmak
+   (kod menja value samo kad stvarno ima novog reda — Gboard pravilo). */
+function olPolja(el){ const root = el.closest('.modal, .modal-backdrop') || document.body;
+  return [...root.querySelectorAll('input:not([type=hidden]):not([type=file]):not([type=date]):not([type=checkbox]):not([type=radio]), textarea')]
+    .filter(f => !f.disabled && !f.readOnly && f.offsetParent !== null); }
+document.addEventListener('keydown', (e)=>{ const el = e.target;
+  if(!el || !el.classList || !el.classList.contains('one-line') || e.key !== 'Enter' || e.isComposing) return;
+  el._olEnter = Date.now(); if(e.defaultPrevented) return; e.preventDefault();
+  const L = olPolja(el), i = L.indexOf(el), n = i >= 0 && i < L.length-1 ? L[i+1] : null;
+  if(n) n.focus(); else el.blur(); });
+document.addEventListener('beforeinput', (e)=>{ const el = e.target;
+  if(!el || !el.classList || !el.classList.contains('one-line')) return;
+  if(e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph') return;
+  e.preventDefault(); if(Date.now() - (el._olEnter||0) < 300) return;
+  el.dispatchEvent(new KeyboardEvent('keydown', { key:'Enter', code:'Enter', keyCode:13, which:13, bubbles:true, cancelable:true })); }, true);
+document.addEventListener('input', (e)=>{ const el = e.target;
+  if(!el || !el.classList || !el.classList.contains('one-line') || e.isComposing) return;
+  if(/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' '); }, true);
 function formEnterKey(e){
   if(e.key !== 'Enter' || e.isComposing) return;
   e.preventDefault();
@@ -5628,7 +5655,7 @@ function renderSettingsTiles(){
    ispravan (1–365). Izlazak bez čuvanja ne menja ništa: ekran se pri sledećem ulasku crta iz sačuvane vrednosti.
    Gboard zaštita ostaje wireBackspace (v47), uvezana u setSettingsView. */
 function daysFieldHtml(id, val){
-  return '<div class="save-row"><input type="text" id="'+id+'" inputmode="numeric" maxlength="3" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+val+'">'+
+  return '<div class="save-row"><textarea rows="1" wrap="off" class="one-line" id="'+id+'" inputmode="numeric" maxlength="3" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">'+val+'</textarea>'+
     '<button type="button" class="save-btn save-mini" id="'+id+'Save" disabled>Sačuvaj</button></div>'+
     '<div class="days-err" id="'+id+'Err">Upiši broj od 1 do 365.</div>';
 }
