@@ -3969,7 +3969,7 @@ function render(){
   let listHtml, n;
   if(qWords.length){
     /* pretraga uvek u svim terminima: zakazani, pa završeni */
-    const hit = it=>{ const hay = foldAll([it.ime, it.auto, it.dimenzije, it.tablica, vozOpis(it.vozilo), it.napomena, it.telefon, String(it.telefon||'').replace(/\D/g,''), telOblici(it.telefon), it.iznos, dmyFromISO(it.datum), it.vreme].filter(x=>x!==null && x!==undefined).join(' ')); const hayC = compactKey(hay); return qWords.every(w=>{ const c = compactKey(w); return hay.includes(w) || !c || hayC.includes(c); }); };
+    const hit = it=>{ const hay = foldAll([it.ime, it.auto, it.dimenzije, it.tablica, vozOpis(it.vozilo), it.napomena, it.telefon, String(it.telefon||'').replace(/\D/g,''), telOblici(it.telefon), it.iznos, dmyFromISO(it.datum), it.vreme].filter(x=>x!==null && x!==undefined).join(' ')); const hayC = compactKey(hay); return qWords.every(w=>{ const c = compactKey(w).replace(/^00(?=381\d)/,''); return hay.includes(w) || !c || hayC.includes(c); }); };
     const a = sortAppts(up.filter(hit), false), b = sortAppts(done.filter(hit), true), o = sortAppts(otk.filter(hit), true);
     n = a.length + b.length + o.length;
     listHtml = n===0 ? '<div class="empty">Nema termina koji odgovaraju pretrazi "'+escapeHtml(searchQuery)+'".</div>' :
