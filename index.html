@@ -1453,6 +1453,13 @@ function compactKey(s){ return String(s||'').replace(/[^a-z0-9]/g,''); }
 /* v90: isti broj u oba oblika za lupu — 0606789828 i +381606789828 / 00381… (Zoran 4.12.) */
 function telOblici(v){ let d = String(v||'').replace(/\D/g,''); if(d.startsWith('00381')) d = d.slice(5); else if(d.startsWith('381')) d = d.slice(3); else if(d.startsWith('0')) d = d.slice(1);
   return d.length >= 6 ? '0'+d+' 381'+d : ''; }
+/* v90: jedna lupa za termine i hotel (§8 „Lupa svuda ista“): reči bilo kojim redom, bez kvačica/znakova, telefon u oba oblika */
+function lupaReci(q){ return String(q||'').trim().split(/\s+/).filter(Boolean).map(foldAll); }
+function lupaHit(qw, parts, tel){
+  if(!qw.length) return true;
+  const hay = foldAll(parts.concat([tel, String(tel||'').replace(/\D/g,''), telOblici(tel)]).filter(x=>x!==null && x!==undefined).join(' ')), hayC = compactKey(hay);
+  return qw.every(w=>{ const c = compactKey(w).replace(/^00(?=381\d)/,''); return hay.includes(w) || !c || hayC.includes(c); });
+}
 function telKey(v){ const d = String(v||'').replace(/\D/g,''); return d.length >= 6 ? d.slice(-8) : ''; }
 function nameKey(v){ return foldAll(v).split(' ').filter(Boolean).sort().join(' '); }
 /* klijent iz Završenog: isti telefon (poslednjih 8 cifara) ili isto ime i prezime (bilo kojim redom); najnoviji */
@@ -2562,8 +2569,8 @@ function hlRowHtml(h, cls, sub){
 }
 function renderHotelList(){
   const b = document.getElementById('hlBackdrop'); if(!b) return;
-  const q = foldAll(hlQuery.trim()), qc = compactKey(q);
-  const hit = h=> !q || foldAll([h.mesto, h.ime, h.auto, h.tablica, h.dimL, h.dimZ, h.letnje, h.zimske, h.telefon, h.adresa, h.napomena].join(' ')).includes(q) || (qc && compactKey(foldAll([h.tablica, h.dimL, h.dimZ].join(' '))).includes(qc));
+  const qw = lupaReci(hlQuery);
+  const hit = h=> lupaHit(qw, [h.mesto, h.ime, h.auto, h.tablica, h.dimL, h.dimZ, h.letnje, h.zimske, h.adresa, h.napomena], h.telefon);
   const byN = (a,c)=> (parseInt(a.mesto,10)||9999) - (parseInt(c.mesto,10)||9999) || String(a.mesto).localeCompare(String(c.mesto));
   const akt = hotel.filter(hotelAktivan), zv = hotel.filter(h=>!hotelAktivan(h)), s = sezona();
   const sec = (cls, t, l, f)=> l.length ? '<div class="group-header hs-sec '+cls+'">'+t+' · '+l.length+'</div><div class="hl-grp">'+l.map(f).join('')+'</div>' : '';
@@ -3955,7 +3962,7 @@ window.addEventListener('scroll', ()=>{ if(window.scrollY === 0) requestAnimatio
 function render(){
   normDoneFlags();
   const app = document.getElementById('app');
-  const qWords = searchQuery.trim().split(/\s+/).filter(Boolean).map(foldAll);
+  const qWords = lupaReci(searchQuery);
   const up = items.filter(it=>!isDone(it)), done = items.filter(it=>isDone(it) && !isCanceled(it)), otk = items.filter(isCanceled);
   const grid = settings.viewMode==='mreza', t0 = todayISO();
   /* dani u omotaču (naslov + kartice), da ručke premeštaju samo unutar dana; prošao datum u zakazanima = crven naslov */
@@ -3969,7 +3976,7 @@ function render(){
   let listHtml, n;
   if(qWords.length){
     /* pretraga uvek u svim terminima: zakazani, pa završeni */
-    const hit = it=>{ const hay = foldAll([it.ime, it.auto, it.dimenzije, it.tablica, vozOpis(it.vozilo), it.napomena, it.telefon, String(it.telefon||'').replace(/\D/g,''), telOblici(it.telefon), it.iznos, dmyFromISO(it.datum), it.vreme].filter(x=>x!==null && x!==undefined).join(' ')); const hayC = compactKey(hay); return qWords.every(w=>{ const c = compactKey(w).replace(/^00(?=381\d)/,''); return hay.includes(w) || !c || hayC.includes(c); }); };
+    const hit = it=>lupaHit(qWords, [it.ime, it.auto, it.dimenzije, it.tablica, vozOpis(it.vozilo), it.napomena, it.iznos, dmyFromISO(it.datum), it.vreme], it.telefon);
     const a = sortAppts(up.filter(hit), false), b = sortAppts(done.filter(hit), true), o = sortAppts(otk.filter(hit), true);
     n = a.length + b.length + o.length;
     listHtml = n===0 ? '<div class="empty">Nema termina koji odgovaraju pretrazi "'+escapeHtml(searchQuery)+'".</div>' :
@@ -4011,7 +4018,8 @@ function render(){
     '<button class="send-btn" '+(isProcessing?'disabled':'')+' onmousedown="event.preventDefault()" onclick="submitManualText()">'+(isProcessing?'<span class="ai-spinner"></span>':ic('➤','send'))+'</button>'+
     '</div></div>');
 
-  app.innerHTML =
+  const keepQ = (searchOpen && !selMode) ? document.getElementById('searchInput') : null;
+  const html =
     '<div class="topbar">'+
     backupReminderHtml()+'<div id="calStrip">'+calStripHtml()+'</div>'+
     '<div class="home-head"><span class="home-mark">'+HOME_IC.mark+'</span>'+
@@ -4025,12 +4033,24 @@ function render(){
       : sqRow)+sumStrip+   /* v24 (Zoran 31.10.): zbir u zaglavlju — ostaje gore pri pomeranju spiska */
     '</div>'+
     '<div class="list-area">'+listHtml+'</div>'+bottom;
+  /* v90: dok je lupa otvorena, njeno polje ostaje ISTO (ne pravi se ponovo): Gboard zadržava brojeve, kursor ostaje na mestu */
+  const oWrap = keepQ && keepQ.closest('.search-wrap'), oTop = oWrap && oWrap.parentNode;
+  if(oWrap && oTop && oTop.parentNode===app){
+    const tpl = document.createElement('div'); tpl.innerHTML = html;
+    const nTop = tpl.querySelector('.topbar'), nWrap = nTop && nTop.querySelector('.search-wrap');
+    if(nWrap){
+      [...oTop.childNodes].forEach(c=>{ if(c!==oWrap) c.remove(); });
+      let pre = true; [...nTop.childNodes].forEach(c=>{ if(c===nWrap){ pre = false; return; } if(pre) oTop.insertBefore(c, oWrap); else oTop.appendChild(c); });
+      [...app.childNodes].forEach(c=>{ if(c!==oTop) c.remove(); });
+      [...tpl.childNodes].forEach(c=>{ if(c!==nTop) app.appendChild(c); });
+    } else app.innerHTML = html;
+  } else app.innerHTML = html;
   _swOpen = null;
   /* ulevo = Izbriši (svuda); udesno = Završeno (zakazani) ili Vrati (završeni, v18); bez prevlačenja dok se označava */
   if(settings.viewMode!=='mreza' && !selMode) app.querySelectorAll('.day-grp > .med-card').forEach(c=>swipeToDelete(c, c.id.slice(5), true, !!c.dataset.done));
   app.querySelectorAll('.drag-handle').forEach(h=>attachHandleDrag(h.closest('.med-card, .grid-card') || h.parentNode, h));
 
-  if(searchOpen){
+  if(searchOpen && !keepQ){
     setTimeout(()=>{ const el=document.getElementById('searchInput'); if(el) el.focus(); }, 30);
   }
   toTopSync();   /* v30 */
@@ -4083,7 +4103,7 @@ function setSearch(v){
   const a = old ? old.selectionStart : v.length, b = old ? old.selectionEnd : v.length;
   render();
   const el=document.getElementById('searchInput');
-  if(el){ el.focus(); try{ el.setSelectionRange(a, b); }catch(e){} }
+  if(el && el!==old){ el.focus(); try{ el.setSelectionRange(a, b); }catch(e){} }   /* isto polje: ništa se ne dira dok tastatura radi */
 }
 
 function confirmDeleteItem(id, swapFromFn){
