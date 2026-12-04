@@ -4075,10 +4075,12 @@ function toggleSearch(){
 }
 function setSearch(v){
   searchQuery=v;
-  const cursorPos = v.length;
+  /* v90: kursor ostaje gde je bio (brisanje/kucanje u sredini), ne skače na kraj */
+  const old=document.getElementById('searchInput');
+  const a = old ? old.selectionStart : v.length, b = old ? old.selectionEnd : v.length;
   render();
   const el=document.getElementById('searchInput');
-  if(el){ el.focus(); try{ el.setSelectionRange(cursorPos, cursorPos); }catch(e){} }
+  if(el){ el.focus(); try{ el.setSelectionRange(a, b); }catch(e){} }
 }
 
 function confirmDeleteItem(id, swapFromFn){
