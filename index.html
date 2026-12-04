@@ -1450,6 +1450,9 @@ const FOLD_X = {'ø':'o','æ':'ae','œ':'oe','ß':'ss','ł':'l'};
 function foldAll(s){ return foldDiacritics(String(s||'').toLowerCase().replace(/[а-яђјљњћџ]/g, ch=>CYR_LAT[ch]||ch)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[øæœßł]/g, ch=>FOLD_X[ch]).replace(/\s+/g,' ').trim(); }
 /* v32: pretraga zanemaruje i znakove između (crtica, tačka, razmak): „c4“ nalazi „C-4“, „golf7“ nalazi „Golf 7“ */
 function compactKey(s){ return String(s||'').replace(/[^a-z0-9]/g,''); }
+/* v90: isti broj u oba oblika za lupu — 0606789828 i +381606789828 / 00381… (Zoran 4.12.) */
+function telOblici(v){ let d = String(v||'').replace(/\D/g,''); if(d.startsWith('00381')) d = d.slice(5); else if(d.startsWith('381')) d = d.slice(3); else if(d.startsWith('0')) d = d.slice(1);
+  return d.length >= 6 ? '0'+d+' 381'+d : ''; }
 function telKey(v){ const d = String(v||'').replace(/\D/g,''); return d.length >= 6 ? d.slice(-8) : ''; }
 function nameKey(v){ return foldAll(v).split(' ').filter(Boolean).sort().join(' '); }
 /* klijent iz Završenog: isti telefon (poslednjih 8 cifara) ili isto ime i prezime (bilo kojim redom); najnoviji */
@@ -3966,7 +3969,7 @@ function render(){
   let listHtml, n;
   if(qWords.length){
     /* pretraga uvek u svim terminima: zakazani, pa završeni */
-    const hit = it=>{ const hay = foldAll([it.ime, it.auto, it.dimenzije, it.tablica, vozOpis(it.vozilo), it.napomena, it.telefon, String(it.telefon||'').replace(/\D/g,''), it.iznos, dmyFromISO(it.datum), it.vreme].filter(x=>x!==null && x!==undefined).join(' ')); const hayC = compactKey(hay); return qWords.every(w=>{ const c = compactKey(w); return hay.includes(w) || !c || hayC.includes(c); }); };
+    const hit = it=>{ const hay = foldAll([it.ime, it.auto, it.dimenzije, it.tablica, vozOpis(it.vozilo), it.napomena, it.telefon, String(it.telefon||'').replace(/\D/g,''), telOblici(it.telefon), it.iznos, dmyFromISO(it.datum), it.vreme].filter(x=>x!==null && x!==undefined).join(' ')); const hayC = compactKey(hay); return qWords.every(w=>{ const c = compactKey(w); return hay.includes(w) || !c || hayC.includes(c); }); };
     const a = sortAppts(up.filter(hit), false), b = sortAppts(done.filter(hit), true), o = sortAppts(otk.filter(hit), true);
     n = a.length + b.length + o.length;
     listHtml = n===0 ? '<div class="empty">Nema termina koji odgovaraju pretrazi "'+escapeHtml(searchQuery)+'".</div>' :
