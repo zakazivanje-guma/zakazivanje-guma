@@ -317,11 +317,10 @@
   .note-bar .note-ic{ flex:none; width:40px; height:40px; box-sizing:border-box; border-radius:50%; border:2px solid var(--note-c); color:var(--note-c); display:flex; align-items:center; justify-content:center; }
   .note-bar .note-tx{ min-width:0; flex:1; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
   .note-bar.warn .note-tx{ font-size:17px; -webkit-line-clamp:3; }
-  body.noting #app{ padding-top:var(--note-h); }
-  body.noting #app .topbar{ top:var(--note-h); }
-  body.noting .chat-overlay, body.noting .settings-screen{ top:var(--note-h); }
-  body.noting .modal.full{ top:var(--note-h); height:calc(100% - var(--note-h)); max-height:calc(100% - var(--note-h)); }
-  body.noting .form-full{ top:var(--note-h); height:calc(100% - var(--note-h)); }
+  /* v96 (Zoran 6.12., modul obavestenja v2): obaveštenje LEBDI preko gornjeg reda — ekran se NE spušta (trzaj, gubi se mesto rada,
+     red u izmeni padne pod tastaturu). Dodir na obaveštenje ga zatvara; dodir ne prolazi do dugmeta ispod. */
+  #noteTop{ background:transparent !important; height:auto !important; z-index:500 !important; }
+  #noteTop .note-bar{ pointer-events:auto; cursor:pointer; background:color-mix(in srgb, var(--note-c) 22%, var(--bg-card)); box-shadow:0 6px 22px rgba(0,0,0,.28); }
   /* ---- v49: iskačući prozori gore, ispod zamrznutog zaglavlja (--pop-top meri updatePopTop) ---- */
   .modal-backdrop .modal:not(.full):not(.form-full){ top:var(--pop-top); transform:translateX(-50%); max-height:calc(100% - var(--pop-top) - 16px); padding-bottom:22px; }
   .home-sheet-bg{ align-items:flex-start; padding-top:var(--pop-top); box-sizing:border-box; }
@@ -873,7 +872,6 @@ input,textarea,[contenteditable="true"], textarea.one-line {-webkit-user-select:
 .vw-prof{ height:50px; padding:0 24px; border-radius:999px; border:none; background:var(--green-deep); color:var(--on-accent); font-weight:700; font-size:15px; font-family:inherit; cursor:pointer; }
 .vw-prof:disabled{ opacity:.45; }
 .vw-hint{ color:#aaa; font-size:12.5px; margin-top:10px; }
-body.noting .vw-screen, body.noting .cam-screen{ top:var(--note-h); }
 /* ===== v36: kartica fiksne visine (predlog 5), termin sa slikama vozila (uzor Gde sam ostavio v9), beležnica, ↶ ↷ ===== */
 .med-card.zc{ height:var(--card-h,112px); box-sizing:border-box; flex-direction:column; align-items:stretch; gap:4px; padding:8px 13px 10px; overflow:hidden; }
 .med-card.zc.has-handle{ padding-right:13px; }
@@ -3527,7 +3525,7 @@ function getApiKey(){ const k=lsGet('zg:apiKey'); return (k && k.value) ? k.valu
 function setApiKey(v){ return persistChecked('zg:apiKey', v); }
 
 /* ---------- OBAVEŠTENJA (v49, kao Troškovi; Zoran 14.10.: pravougaoni prozor sa velikim tekstom) ----------
-   Uvek gore; ekran i otvoreni prozori se spuste ispod (body.noting, --note-h), ništa nije prekriveno.
+   Uvek gore; v96 (modul v2): lebdi preko gornjeg reda, ekran se ne pomera; dodir na obaveštenje ga zatvara.
    Bez ✕: dodir ne zatvara, stoji 4 s (greška 6 s) i nestane sam; dok je prst na ekranu, sačeka da se podigne
    (najviše još 4 s), da se ekran ne pomeri pod prstom. showBanner i showQuickToast idu ovde. */
 /* MODUL obavestenja v1 */
@@ -3563,6 +3561,8 @@ function renderNote(){
       : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>')
       + '</span><span class="note-tx"></span>';
     bar.querySelector('.note-tx').textContent = _note.text;
+    bar.addEventListener('mousedown', e=>e.preventDefault());   /* v96: fokus (tastatura) ostaje gde je bio */
+    bar.addEventListener('click', e=>{ e.stopPropagation(); hideNote(); });   /* v96: dodir zatvara, ne prolazi ispod */
     top.appendChild(bar);
   }
   updatePopTop();
@@ -4340,7 +4340,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 95; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 96; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5880,7 +5880,8 @@ function kasaOzTap(n){
   if(cilj === kasaNovOz){ if(i >= 0) kasaNovOz.splice(i,1); else kasaNovOz.push(n); kasaOzBar(); return; }
   const pre = cilj.slice(); if(i >= 0) cilj.splice(i,1); else cilj.push(n);
   if(!persistKasa()){ cilj.length = 0; pre.forEach(x=>cilj.push(x)); return; }
-  renderKasa(); showNote((i >= 0 ? 'Skinuto: ' : 'Označeno: ')+n);
+  const r = kasa.find(x=>x.id===kasaEd), br = kasa.slice().sort((x,y)=> String(x.vreme).localeCompare(String(y.vreme))).indexOf(r) + 1;
+  renderKasa(); showNote((i >= 0 ? 'Skinuto „'+n+'“ sa naplate br. ' : 'Označeno „'+n+'“: naplata br. ')+br+' ('+kasaNum(r.iznos)+' din)');   /* v96: za koju naplatu */
 }
 /* 🏷 + : spisak oznaka — dodir = vidi se / skrivena; + Nova; prevuci ulevo = izbriši */
 function kasaOzOpen(){
@@ -5985,6 +5986,7 @@ function renderKasa(){
     '<span class="n">'+(i + 1)+'.</span><span class="v">'+escapeHtml(hm(r.vreme))+'</span><span class="o">'+escapeHtml(r.opis||'')+'</span><span class="i">'+kasaNum(r.iznos)+'</span>'+
     ((r.oz||[]).length ? '<span class="ks-rl">'+r.oz.map(x=>'<span>'+escapeHtml(x)+'</span>').join('')+'</span>' : '')+'</button>').join('');
   kasaOzBar();
+  if(kasaEd) kasaEdVidi();   /* v96 (Zoran 6.12.): red u izmeni ceo iznad polja i kad posle oznake postane viši */
   document.getElementById('ksAdd').textContent = kasaEd ? '✓' : '➤';
   document.getElementById('ksDone').classList.toggle('dim', !L.length);
   document.querySelectorAll('#ksList .ks-row').forEach(t=> swipeToDelete(t, null, false, false, ()=>kasaDel(t.dataset.id)));
