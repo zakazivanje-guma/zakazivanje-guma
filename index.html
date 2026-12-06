@@ -157,6 +157,12 @@
     background:#FF0000; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
     padding:0 0 0 12px; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .sw-del svg{ width:24px; height:24px; }
+  .sw-del.sw-poziv{ background:#1E8E3E; }
+  .field.tel-sw{ position:relative; z-index:1; touch-action:pan-y; }
+  .field.tel-sw.sw-anim{ transition:transform .2s ease; }
+  .tel-uzivo{ display:block; font-size:17px; font-weight:700; letter-spacing:0.5px; color:var(--text); margin-top:2px; line-height:1.25; }
+  .tel-uzivo b span, .tel-uzivo i{ white-space:nowrap; }   /* prelom samo između grupa (uzano polje u terminu) */
+  .tel-uzivo i{ font-style:normal; font-weight:600; font-size:13px; letter-spacing:0; color:var(--text-dim); }
   .section-label{ font-size:11px; font-weight:700; color:var(--text-dim); letter-spacing:0.2px; padding:4px 2px 6px; }
   .group-header{ background:var(--group-bg); color:var(--group-text); font-size:12.5px; font-weight:700; letter-spacing:0.3px; text-transform:uppercase; padding:7px 12px; border-radius:8px; margin:8px 0 7px; }
   .med-card{ display:flex; align-items:center; gap:12px; background:var(--bg-card); border:1px solid var(--line); border-radius:16px; padding:11px 13px; margin-bottom:9px; cursor:pointer; box-shadow:var(--shadow-card); }
@@ -1548,6 +1554,31 @@ function telPrikaz(v){
   if(!/^0\d{8,9}$/.test(d)) return raw;
   return d.slice(0,3)+' '+d.slice(3,6)+' '+d.slice(6);
 }
+/* v93 (Zoran 6.12.): telefon pregledniji — dok kucaš, ispod polja uživo grupe i broj cifara („066 390 00 · 8 cifara“; kod NE dira
+   polje dok tastatura radi); po izlasku iz polja (samo ako je kucano) broj se upiše sa razmacima (telPrikaz). Termin i hotel. */
+const TEL_POLJA = { fTel: v=>updateDraft('telefon', v), hk_telefon: v=>hkSet('telefon', v) };
+function telGrupe(v){
+  let d = String(v||'').replace(/[^\d+]/g,''); const plus = d.startsWith('+'); d = d.replace(/\D/g,'');
+  if(!d) return '';
+  if(plus){ const c = d.startsWith('381') ? 3 : Math.min(3, d.length); const r = d.slice(c); return ('+'+d.slice(0,c)+' '+(r.slice(0,2)+' '+r.slice(2,5)+' '+r.slice(5))).replace(/\s+/g,' ').trim(); }
+  if(d.startsWith('00')){ return (d.slice(0,5)+' '+d.slice(5,7)+' '+d.slice(7,10)+' '+d.slice(10)).replace(/\s+/g,' ').trim(); }
+  return (d.slice(0,3)+' '+d.slice(3,6)+' '+d.slice(6)).trim();
+}
+function telUzivo(el){
+  let u = el.parentNode && el.parentNode.querySelector('.tel-uzivo');
+  const n = String(el.value||'').replace(/\D/g,'').length;
+  if(!n || document.activeElement !== el){ if(u) u.remove(); return; }
+  if(!u){ u = document.createElement('span'); u.className = 'tel-uzivo'; el.after(u); }
+  u.innerHTML = '<b>'+telGrupe(el.value).split(' ').map(g=>'<span>'+escapeHtml(g)+'</span>').join(' ')+'</b> <i>· '+n+' '+(n%10===1 && n%100!==11 ? 'cifra' : (n%10>=2 && n%10<=4 && (n%100<12 || n%100>14)) ? 'cifre' : 'cifara')+'</i>';
+}
+document.addEventListener('input', (e)=>{ const el = e.target; if(!el || !TEL_POLJA[el.id]) return; el._telKucano = true; telUzivo(el); });
+document.addEventListener('focusin', (e)=>{ const el = e.target; if(el && TEL_POLJA[el.id]){ el._telKucano = false; telUzivo(el); } });
+document.addEventListener('focusout', (e)=>{
+  const el = e.target; if(!el || !TEL_POLJA[el.id]) return;
+  const u = el.parentNode && el.parentNode.querySelector('.tel-uzivo'); if(u) u.remove();
+  if(!el._telKucano) return; el._telKucano = false;
+  const f = telPrikaz(el.value); if(f !== el.value){ el.value = f; TEL_POLJA[el.id](f); }
+});
 /* v39 SMS podsetnik: sms: adresa sa ?body= (RFC 5724) otvara Poruke sa brojem i gotovim tekstom; šalje Zoran sam */
 function smsDan(iso){
   const t = todayISO(); if(iso===t) return 'danas'; if(iso===addDaysISO(t,1)) return 'sutra';
@@ -2914,6 +2945,16 @@ function hkBar(){
 /* v42 (Zoran 17.11.): polja hotel kartice rade kao u terminu — modul gboard-backspace (prazno + stari tekst osenčen, Backspace =
    korak nazad u prethodno polje), strelica tastature = sledeće polje, posle poslednjeg → Sačuvaj */
 const HK_ORDER = ['ime','adresa','telefon','mesto','auto','tablica','dimL','letnje','dimZ','zimske','cena'];
+/* v93 (Zoran 6.12.): 📞 u hotel kartici skriven — polje Telefon prevučeš ulevo (kao brisanje), ispod zeleno „Pozovi“; veličina polja ista.
+   Samo kad je broj upisan i dok se u polju ne kuca (tada prevlačenje pripada tekstu). */
+function wireHkTelPoziv(){
+  const t = document.getElementById('hk_telefon'), f = t && t.closest('.field'); if(!f || f._telSw) return; f._telSw = true;
+  f.classList.add('tel-sw');
+  swipeToDelete(f, '', false, false, ()=>{ location.href = telHref(hkDraft.telefon); }, null,
+    { html:'<span style="font-size:22px">📞</span><span>Pozovi</span>', cls:'sw-poziv', ok:hkTelSwOk });
+}
+function hkTelSwOk(){ const t = document.getElementById('hk_telefon');
+  return !!t && document.activeElement !== t && String(hkDraft && hkDraft.telefon || '').replace(/\D/g,'').length >= 6; }
 function wireHkFields(){
   const els = HK_ORDER.map(k=>document.getElementById('hk_'+k));
   els.forEach((el,i)=>{
@@ -3000,6 +3041,7 @@ function wireHkTabs(){
     g = null; if(e.touches.length !== 1 || document.querySelector('#hkBackdrop .nap-full')) return;
     const t = e.touches[0], el = e.target;
     if(el.closest('.sw-strip, #hkPic')) return;   /* slika: listanje slika */
+    if(el.closest('.field.tel-sw') && hkTelSwOk()) return;   /* v93: polje Telefon ulevo = 📞 Pozovi, ne menja stranu */
     if(el.closest('input, textarea') && el.closest('input, textarea') === document.activeElement) return;   /* kursor u polju */
     g = { x:t.clientX, y:t.clientY, row: !!el.closest('.hf-row'), lock:null };
   }, { passive:true });
@@ -3110,6 +3152,7 @@ function renderHotelCard(){
     '<button class="home-sq cd-save" id="hkSave" onclick="saveHotelCard()"><span class="sq-box">✓</span>Sačuvaj</button></div></div>';
   if(keep){ const nb = b.querySelector('.ff-body'); if(nb) nb.scrollTop = keep; }
   hkBar(); wireHkFields(); wireHkFin(); wireHkTabs();
+  wireHkTelPoziv();
   hkAiMarks.forEach(k=>{ const el = document.getElementById('hk_'+k), f = el && el.closest('.field, .hk-god'); if(f) f.classList.add('ai-fill'); });   /* v58 */
   const cb = document.getElementById('hkPic'), pics = hkPics();
   if(cb && pics.length) makeStrip(cb.querySelector('.sw-strip'), { idx:Math.min(hkPicIdx, pics.length-1), zoom:false,
@@ -3595,12 +3638,13 @@ function swClose(anim){
   o.tile.classList.toggle('sw-anim', anim !== false); o.tile.style.transform = '';
   setTimeout(()=>{ if(o.del) o.del.remove(); if(o.done) o.done.remove(); o.tile.classList.remove('sw-anim'); }, anim === false ? 0 : 220);
 }
-function swipeToDelete(tile, id, allowDone, back, onDel, onDone){   /* v48: onDone = {html, fn} sopstvena radnja udesno (hotel) */   /* v43: onDel = sopstveno brisanje (red finansija) */
+function swipeToDelete(tile, id, allowDone, back, onDel, onDone, left){   /* v93: left = {html, cls} sopstveno dugme ulevo (hotel: 📞 Pozovi) */   /* v48: onDone = {html, fn} sopstvena radnja udesno (hotel) */   /* v43: onDel = sopstveno brisanje (red finansija) */
   let x0 = 0, y0 = 0, on = false, dx = 0, track = false;
   const mkDel = ()=>{
     const d = document.createElement('button');
     d.type = 'button'; d.className = 'sw-del';
     d.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg><span>Izbriši</span>';
+    if(left){ d.innerHTML = left.html; if(left.cls) d.classList.add(left.cls); }
     d.style.top = tile.offsetTop + 'px'; d.style.height = tile.offsetHeight + 'px';
     d.style.left = (tile.offsetLeft + tile.offsetWidth - 96) + 'px';
     const r = getComputedStyle(tile); d.style.borderRadius = r.borderTopRightRadius + ' ' + r.borderTopRightRadius + ' ' + r.borderBottomRightRadius + ' ' + r.borderBottomRightRadius;
@@ -3623,7 +3667,7 @@ function swipeToDelete(tile, id, allowDone, back, onDel, onDone){   /* v48: onDo
     tile.parentNode.appendChild(d);
     return d;
   };
-  tile.addEventListener('pointerdown', (e)=>{ x0 = e.clientX; y0 = e.clientY; dx = 0; on = false; track = true; tile.dataset.suppressClick = ''; });   /* nov dodir: stara zabrana klika ne važi */
+  tile.addEventListener('pointerdown', (e)=>{ if(left && left.ok && !left.ok()){ track = false; return; } x0 = e.clientX; y0 = e.clientY; dx = 0; on = false; track = true; tile.dataset.suppressClick = ''; });   /* nov dodir: stara zabrana klika ne važi */
   tile.addEventListener('pointermove', (e)=>{
     if(!track) return;
     const mx = e.clientX - x0, my = e.clientY - y0;
@@ -4273,7 +4317,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 92; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 93; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -6122,7 +6166,7 @@ function openHelpScreen(){
     { t:'Registracija', c:'Polje Registracija je u redu sa prečnikom; tastatura se otvara sa velikim slovima. Može i glasom („…Golf 7, NS 123 AB“), a po izgovorenoj registraciji aplikacija prepoznaje i stari auto iz Završenog. Kad dodaš slike, a polje je prazno, AI pročita tablicu sa slike i upiše je — proveri je, može da se ispravi. Pretraga nalazi auto po registraciji bez obzira na razmake i crtice („ns123ab“ = „NS 123-AB“) i po onome što je AI video na slikama (boja, felne, oštećenja).' },
     { t:'Napomena', c:'Napomena je poslednje polje i zauzima ostatak ekrana. Dodir na nju otvara je preko celog ekrana, kao beležnicu: gore ‹ ↶ ↷ Sačuvaj. Sačuvaj ili korak nazad čuvaju SAMO napomenu i vraćaju termin; ako si promenio i nešto drugo, dole Sačuvaj ostaje upaljeno dok i to ne sačuvaš (nov termin čuva napomenu kad ga sačuvaš).' },
     { t:'Zauzeti sati', c:'U panelu „U koliko sati?“ sat u kome tog dana već ima zakazan termin je obojen i ima mali broj termina u uglu. Kad izabereš sat, ispod minuta piše ime klijenta koji je u to vreme, a ispod je spisak svih termina tog sata. Zauzeto može i dalje da se izabere (dva auta u isto vreme).' },
-    { t:'Telefon i SMS', c:'Na kartici je broj napisan čitljivo (063 880 8260). U terminu: kad je polje prazno, 📞 otvara Telefon na spisku poziva (kopiraš broj, 📋 ga nalepi); kad je broj upisan, 📞 zove klijenta, a 💬 otvara Poruke sa gotovim podsetnikom („Poštovani, podsećamo Vas na termin za zamenu guma sutra u 12:00. Tire Time“) — samo dodirneš Pošalji. Kad broja nema, 📞 otvara Telefon (da prepišeš broj iz poziva), a 📋 nalepi kopirani broj.' },
+    { t:'Telefon i SMS', c:'Na kartici je broj napisan čitljivo (063 880 8260). Dok kucaš broj (u terminu i u hotel kartici), ispod polja se uživo ispisuje podeljen u grupe sa brojem cifara („066 390 00 · 8 cifara“), pa odmah vidiš da li fali ili je višak cifra; kad izađeš iz polja, broj ostaje upisan sa razmacima. U hotel kartici prevuci polje Telefon ulevo — ispod se pojavi zeleno 📞 Pozovi. U terminu: kad je polje prazno, 📞 otvara Telefon na spisku poziva (kopiraš broj, 📋 ga nalepi); kad je broj upisan, 📞 zove klijenta, a 💬 otvara Poruke sa gotovim podsetnikom („Poštovani, podsećamo Vas na termin za zamenu guma sutra u 12:00. Tire Time“) — samo dodirneš Pošalji. Kad broja nema, 📞 otvara Telefon (da prepišeš broj iz poziva), a 📋 nalepi kopirani broj.' },
     { t:'Hotel za gume', c:'Kvadrat 🏨 Hotel otvara spisak klijenata čije gume čuvaš, po grupama (svaka grupa na svojoj tamnijoj traci; kvadrati i traka sezone gore stoje, pomera se samo spisak): ⚠ Sporno (crveno, npr. nije došao na zamenu), Čekaju zamenu (broj u boji polja vremena) i ✓ Zamenjeno ove sezone (zeleno). Gore su kvadrati kao na početnom ekranu: Novi (nov hotel klijent), Pretraži (otvara polje za pretragu) i Završeno (klijenti čije gume više ne čuvamo, po mesecima; ponovni dodir ili korak nazad vraća spisak) i Excel (ceo hotel u Excel fajl u Preuzimanjima, uređen kao aplikacija: list Hotel po grupama Sporno / Čekaju zamenu / Zamenjeno / Završeno, list Finansije po klijentu sa sezonama u boji i zbirom; fajl deliš iz programa kojim ga otvaraš — Pošalji kao datoteku — ili iz Preuzimanja). Prevuci klijenta udesno → Završeno: ide u Završeno, a njegovo mesto je slobodno. U Završenom prevuci udesno → Vrati u hotel (ako je mesto u međuvremenu zauzeto, otvori se kartica da upišeš novo). Ispod kvadrata piše sezona (zimska 1.10.–kraj februara, letnja 1.3.–30.9.) i koliko je zamenjeno. Broj u kvadratu je mesto gde su gume. Pretraga po imenu, registraciji, dimenziji, brendu, adresi ili broju. Dodavanje: kvadrat Novi → izaberi klijenta iz termina (ili prazna kartica); ili u otvorenom terminu dugme „🏨 U hotel“ na slici; ili dugi pritisak na termin → 🏨 U hotel za gume. Uklanjanje: prevuci klijenta u spisku ulevo → Izbriši (pita pre brisanja) — kartica ide u korpu (Podešavanja → Korpa), odakle se vraća dugmetom Vrati, sa svim podacima i starim redovima.' },
     { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod je broj naplata. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju.' },
     { t:'Hotel kartica', c:'U naslovu, pored broja hotela, piše koliko je zamena izvršeno (redovi finansija sa iznosom Zamena i završeni termini). Kartica je kao fascikla sa dva lista: 👤 Klijent i gume (krem; slike i podaci) i 💰 Finansije (zeleno) — jezičci ispod naslova, na jezičku Finansije piše datum poslednjeg reda. Prevuci levo ili desno bilo gde van slike → drugi list, u krug (prevlačenje po slici lista slike). Jedno Sačuvaj i ↶ ↷ važe za obe strane. Duga adresa: dodir raširi polje preko celog reda da se vidi cela; izlazak ga vraća u jedan red. 🤖 AI gore: AI ne čita slike sam — dodir na 🤖 otvori slike kartice, označiš one na kojima je tablica ili guma i dodirneš Pročitaj (kad je u kartici samo jedna slika, čita je odmah). AI pročita gumu (dimenzija, brend, godina — u okvir po oznaci 3PMSF) i tablicu i upiše ih samo u prazna polja, zeleno označeno — proveri, pa Sačuvaj. God. = godina proizvodnje gume (DOT). Dole su 📷 Slikaj i 🖼️ Galerija (slike vozila idu u karticu), zatim Zakaži, Zamena sezone, Otkaži i Sačuvaj. Redom: Ime i prezime | Adresa, Telefon | Mesto (broj gde su gume), Auto | Registracija; zatim žuti okvir ☀️ Letnje i plavi ❄️ Zimske — svaki sa Dimenzija | Brend, a u naslovnom redu okvira Alu / Čelik (felna) i God. (dimenziju kucaš samo ciframa na brojevnoj tastaturi, npr. 2156517 → 215/65 R17; dodir na Alu ili Čelik označi kvačicom, ponovni dodir skida; bez oznake = bez felne); pa Status (Aktivan, ⚠ Sporno, ✓ Završeno), „Kod nas su: letnje / zimske / ništa“, U hotelu od | Cena mesečno i Napomena. Gore su slike auta, iste kao u terminima: 📷 Slikaj i 🖼️ Galerija dodaju slike direktno u kartici, dodir na sliku otvara pregled (★ profilna, 🗑 briše); sve se čuva dugmetom Sačuvaj. Polja rade kao u terminu: dodir isprazni polje, a stari tekst se vidi osenčen (kucanje ili diktat upisuje novo, drugi dodir vraća stari tekst za ispravku, Backspace u praznom polju = korak nazad u prethodno polje, strelica na tastaturi = sledeće polje). Napomena se otvara preko celog ekrana kao u terminu (↶ ↷ Sačuvaj; nazad čuva samo napomenu, ostale izmene čekaju Sačuvaj). Ispod su finansije: zbir hotel, zamena i ukupno (Ukupno istaknuto tamno, na tamnijoj traci); redovi su po sezonama (traka sa nazivom sezone i zbirom; zima plavo, leto žuto, po datumu reda), i svaki red kao polja Datum, Hotel, Zamena i Napomena — dodir na polje i menjaš direktno, zbir se odmah preračuna; ＋ Dodaj red (gore, ispod zbira) dodaje nov red na vrh (korak nazad dok je prazan = odustaneš od reda); svaki red je svoja pločica, traka sezone sa zbirom je samo na prvoj pločici te sezone. Brisanje: dugi pritisak na red → označavanje (dodir označava još redova, Označi sve; ✕ ili nazad prekida), dole 🗑 Obriši označeno → potvrda; ↶ vraća, a na Sačuvaj obrisani redovi idu u korpu (Podešavanja → Korpa → Vrati ih vraća u karticu). Red sa oznakom „📅 iz termina“ je završen termin, trajno upisan u karticu: izmena tu menja i taj termin (iznos = hotel + zamena) i obrnuto. Hotel je trajna evidencija: brisanje termina (i iz Završenog ili korpe) NE briše red u hotelu — red se briše samo ovde, i tada na Sačuvaj i njegov termin iz Završenog ide u korpu zajedno sa redom. Jedino kad termin vratiš iz Završenog u zakazane (greškom označen kao urađen), njegov red sam nestaje. Dole: 📅 Zakaži (kartica se sačuva, pa kalendar i sat, pa nov termin sa podacima kartice — upisuje se na Sačuvaj), Zamena sezone (letnje ↔ zimske; red u finansije upisuješ sam), Otkaži, Sačuvaj.' },
