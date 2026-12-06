@@ -2075,8 +2075,12 @@ async function camTake(){
 }
 /* pregled slika preko celog ekrana: prevlačenje = sledeća/prethodna, dodir na sliku = nazad bez promene */
 let vwCloseFn = null, vwIdx = 0, cdIdx = 0, vwStrip = null;
+/* v92 (Zoran 6.12.): dodir na sliku ne skida fokus (touchend preventDefault) — polje ispod pregleda ostajalo aktivno i dizalo
+   tastaturu. Pri otvaranju pregleda fokus se skida (blur: gboard modul vraća/čuva tekst, ukucano ostaje). */
+function vwSkiniFokus(){ const a = document.activeElement; if(a && a !== document.body && a.blur) a.blur(); }
 function openViewer(i){
   if(!picArr().length) return;
+  vwSkiniFokus();
   vwIdx = Math.max(0, Math.min(i||0, picArr().length-1));
   const el = document.createElement('div'); el.className = 'vw-screen'; el.id = 'vwScreen';
   document.body.appendChild(el);
@@ -3342,6 +3346,7 @@ function wireHkFin(){
 let roCloseFn = null, roStrip = null;
 function openRoViewer(arr, i){
   if(!arr || !arr.length) return;
+  vwSkiniFokus();
   let idx = Math.max(0, Math.min(i||0, arr.length-1));
   const el = document.createElement('div'); el.className = 'vw-screen'; el.id = 'roScreen';
   el.innerHTML = '<div class="vw-top"><span style="width:42px"></span><b id="roCnt">'+(idx+1)+' / '+arr.length+'</b><span style="width:42px"></span></div>'+
@@ -4268,7 +4273,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 91; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 92; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
