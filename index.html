@@ -4342,7 +4342,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 98; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 99; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5877,6 +5877,9 @@ function kasaOzHtml(){
 /* v98 (Zoran 7.12.): oznake UVEK u prvom redu (mesto opisa); opis tada ide u drugi red, poravnat sa vremenom. Bez oznaka opis u prvom. */
 function kasaOzZn(r){ return (r.oz||[]).map(x=>'<span>'+escapeHtml(x)+'</span>').join(''); }
 function kasaRedOz(r){ return (r.oz||[]).length ? '<span class="o ks-rl ks-rl1">'+kasaOzZn(r)+'</span>' : '<span class="o">'+escapeHtml(r.opis||'')+'</span>'; }
+/* v99 (Zoran 7.12.): obaveštenja kase istog oblika — radnja · br. N · iznos din · 🏷 oznake */
+function kasaBr(r){ return kasa.slice().sort((x,y)=> String(x.vreme).localeCompare(String(y.vreme))).indexOf(r) + 1; }
+function kasaNoteTx(radnja, r){ return radnja+' · br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din'+((r.oz||[]).length ? ' · 🏷 '+r.oz.join(', ') : ''); }
 function kasaOzBar(){ const e = document.getElementById('ksOz'); if(e) e.innerHTML = kasaOzHtml(); }
 function kasaOzTap(n){
   const cilj = kasaOzCilj();
@@ -5885,8 +5888,8 @@ function kasaOzTap(n){
   if(cilj === kasaNovOz){ if(i >= 0) kasaNovOz.splice(i,1); else kasaNovOz.push(n); kasaOzBar(); return; }
   const pre = cilj.slice(); if(i >= 0) cilj.splice(i,1); else cilj.push(n);
   if(!persistKasa()){ cilj.length = 0; pre.forEach(x=>cilj.push(x)); return; }
-  const r = kasa.find(x=>x.id===kasaEd), br = kasa.slice().sort((x,y)=> String(x.vreme).localeCompare(String(y.vreme))).indexOf(r) + 1;
-  renderKasa(); showNote((i >= 0 ? 'Skinuto „'+n+'“ sa naplate br. ' : 'Označeno „'+n+'“: naplata br. ')+br+' ('+kasaNum(r.iznos)+' din)');   /* v96: za koju naplatu */
+  const r = kasa.find(x=>x.id===kasaEd);
+  renderKasa(); showNote('🏷 '+n+(i >= 0 ? ' skinuto' : ' dodato')+' · br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din');   /* v96/v99: za koju naplatu */
 }
 /* 🏷 + : spisak oznaka — dodir = vidi se / skrivena; + Nova; prevuci ulevo = izbriši */
 function kasaOzOpen(){
@@ -6003,11 +6006,12 @@ function kasaAdd(){
   if(!n){ showNote('Upiši iznos.', {warn:true}); a.focus(); return; }
   const pre = kasa.map(r=>Object.assign({}, r));
   if(kasaEd){ const r = kasa.find(x=>x.id===kasaEd); if(r){ r.iznos = n; r.opis = opis; } }
-  else kasa.push(Object.assign({ id: uid('k'), vreme: new Date().toISOString(), iznos: n, opis: opis }, kasaNovOz.length ? { oz: kasaNovOz.slice() } : {}));
+  let zr = kasaEd ? kasa.find(x=>x.id===kasaEd) : null;
+  if(!kasaEd){ zr = Object.assign({ id: uid('k'), vreme: new Date().toISOString(), iznos: n, opis: opis }, kasaNovOz.length ? { oz: kasaNovOz.slice() } : {}); kasa.push(zr); }
   if(!persistKasa()){ kasa = pre; return; }
   const bio = kasaEd; kasaEd = null; if(!bio) kasaNovOz = [];   /* v95: oznake se gase posle upisa (Zoran: 90% je keš) */
   a.value = ''; o.value = ''; renderKasa(); a.focus(); if(!bio) kasaNaDno();
-  showNote(bio ? 'Izmenjeno: '+kasaNum(n)+' din' : 'Upisano: '+kasaNum(n)+' din');
+  showNote(zr ? kasaNoteTx(bio ? 'Izmenjeno' : 'Upisano', zr) : (bio ? 'Izmenjeno: ' : 'Upisano: ')+kasaNum(n)+' din');   /* v99 */
 }
 function kasaEdit(id){
   const r = kasa.find(x=>x.id===id); if(!r) return;
