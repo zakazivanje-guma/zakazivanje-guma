@@ -5957,8 +5957,8 @@ function openKasa(){
   [a, o].forEach(el=> el.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); kasaAdd(); } }));
     /* zajednicko: dok tastatura radi, kod ne menja value — samo nalepljen novi red (retko); cifre iznosa čisti normIznos pri upisu */
   [a, o].forEach(el=> el.addEventListener('input', ()=>{ if(/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' '); }));
-  /* v95: Opis u fokusu — puna širina i više redova (ceo tekst se vidi); samo izgled, tekst se ne dira */
-  o.addEventListener('focus', ()=>{ const w = o.closest('.ks-in'); if(w) w.classList.add('op-full'); });
+  /* v95: Opis u fokusu U IZMENI — puna širina i više redova (ceo tekst se vidi); samo izgled, tekst se ne dira */
+  o.addEventListener('focus', ()=>{ const w = o.closest('.ks-in'); if(w && kasaEd) w.classList.add('op-full'); });   /* samo u izmeni — nov upis ostaje u jednom redu (v82/v86: polja ne skaču) */
   o.addEventListener('blur', ()=>{ const w = o.closest('.ks-in'); if(w) w.classList.remove('op-full'); });
   /* v95: oznake za novu naplatu važe dok kucaš; prelaz fokusa osvežava istaknute zbirove */
   [a, o].forEach(el=>{ el.addEventListener('focus', kasaOzBar); el.addEventListener('blur', ()=> setTimeout(kasaOzBar, 0)); });
