@@ -2950,6 +2950,7 @@ const HK_ORDER = ['ime','adresa','telefon','mesto','auto','tablica','dimL','letn
 function wireHkTelPoziv(){
   const t = document.getElementById('hk_telefon'), f = t && t.closest('.field'); if(!f || f._telSw) return; f._telSw = true;
   f.classList.add('tel-sw');
+  f.parentNode.style.position = 'relative';   /* v94: dugme se meri u odnosu na red polja — inače ostaje na mestu kad se kartica skroluje */
   swipeToDelete(f, '', false, false, ()=>{ location.href = telHref(hkDraft.telefon); }, null,
     { html:'<span style="font-size:22px">📞</span><span>Pozovi</span>', cls:'sw-poziv', ok:hkTelSwOk });
 }
@@ -4317,7 +4318,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 93; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 94; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5300,7 +5301,20 @@ function onZamInput(el, ev){ const f = fmtThou(el.value); if(f !== el.value && !
 function onHotInput(el, ev){ const f = fmtThou(el.value); if(f !== el.value && !(ev && ev.isComposing)) el.value = f; const z = document.getElementById('fZam'); formDraft.hotelIznos = el.value; formDraft.iznos = hotelSum(z ? z.value : ''); hotelUk(); updateDraft('hotelIznos', el.value); }
 /* posle upisa telefona/registracije (blur): ako se termin sada vezuje za hotel karticu (ili više ne), nacrtaj ponovo */
 let _hotelLast = null;
-function hotelRecheck(){ if(!formDraft) return; const h = hotelOf(formDraft); const a = document.activeElement; if(h === _hotelLast || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest('#formBackdrop'))) { _hotelLast = h; return; } _hotelLast = h; if(h && !formDraft.vozilo){ formDraft.vozilo = h.vozilo; if(!formDraft.slike.length) formDraft.slike = vozSlike(h.vozilo); } renderItemForm(); }
+/* v94 (Zoran 6.12.): broj hotel klijenta — obrazac se crtao u „change“ (pre razmaka iz v93 i pre nego što dodirnuto polje dobije
+   fokus): broj ostajao sastavljen, dodirnuto polje gubilo fokus. Sada: razmaci odmah, crtanje kad fokus pređe, fokus nazad u to polje. */
+function hotelRecheck(){
+  if(!formDraft) return;
+  const t = document.getElementById('fTel');
+  if(t && t._telKucano){ t._telKucano = false; const f = telPrikaz(t.value); if(f !== t.value){ t.value = f; updateDraft('telefon', f); } }
+  setTimeout(()=>{
+    if(!formDraft) return; const h = hotelOf(formDraft); if(h === _hotelLast) return; _hotelLast = h;
+    if(h && !formDraft.vozilo){ formDraft.vozilo = h.vozilo; if(!formDraft.slike.length) formDraft.slike = vozSlike(h.vozilo); }
+    let keep = urFocusId(document.activeElement, 'formBackdrop'); renderItemForm();
+    if(keep && !document.getElementById(keep)) keep = ({ fIznos:'fZam', fZam:'fIznos', fHot:'fIznos' })[keep] || '';   /* hotel termin: Iznos ↔ Zamena */
+    urRefocus(keep);
+  }, 0);
+}
 function onIznosInput(el, ev){ const f = fmtThou(el.value); if(f !== el.value && !(ev && ev.isComposing)) el.value = f; updateDraft('iznos', el.value); }
 
 const REQ_FIELDS = [['datum','fDatum','datum'],['vreme','fVreme','vreme'],['ime','fIme','ime i prezime']];
