@@ -4362,7 +4362,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 102; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 103; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -6144,6 +6144,17 @@ window.addEventListener('resize', ()=>{
     if(nA) showNote('Iznos '+kasaNum(nA)+(opis ? ' ('+opis+')' : '')+' NIJE upisan — tastatura spuštena pre ➤.', { warn:true, red:true }); }
 });
 function kasaDisarm(clear){ ['ksA','ksO'].forEach(k=>{ const el = document.getElementById(k); if(el && typeof disarmField==='function'){ disarmField(el, !clear); } }); }
+/* v103 (Zoran 7.12.): korpa — za kasu datum (ili period) samih naplata, bez vremena i bez datuma brisanja: „6.12.“, „5.–6.12.“, „30.11.–2.12.“ */
+function kasaPeriod(kr){
+  const ds = (kr||[]).map(r=>new Date(r.vreme)).filter(d=>!isNaN(d)).sort((a,b)=>a-b); if(!ds.length) return '';
+  const a = ds[0], b = ds[ds.length-1], g = new Date().getFullYear();
+  const dm = (d, god)=> d.getDate()+'.'+(d.getMonth()+1)+'.'+(god || d.getFullYear()!==g ? d.getFullYear()+'.' : '');
+  const isti = a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth();
+  if(isti && a.getDate()===b.getDate()) return dm(a)+' · ';
+  if(isti) return a.getDate()+'.–'+dm(b)+' · ';
+  if(a.getFullYear()===b.getFullYear()) return a.getDate()+'.'+(a.getMonth()+1)+'.–'+dm(b)+' · ';
+  return dm(a, true)+'–'+dm(b, true)+' · ';
+}
 function kasaToTrash(redovi, predato, predId){
   const list = getTrash();
   list.push({ id: uid('kt'), deletedAt: Date.now(), kasa: Object.assign({ redovi: JSON.parse(JSON.stringify(redovi)), predato: !!predato }, predId ? { predId: predId } : {}) });
@@ -6215,7 +6226,7 @@ function openTrashScreen(){
   const NUM = 'inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
   setSettingsView('Korpa',
     '<div class="field"><label>Čuvaj obrisano (dana)</label>'+daysFieldHtml('trashDaysInput', getTrashDays())+'</div>'+
-    '<div class="field-hint" style="margin-bottom:14px;">Obrisani termini, uklonjene hotel kartice, redovi finansija i iznosi iz Privremene kase čekaju ovde toliko dana, pa se sami trajno brišu. Uz svaku stavku piše kad je obrisana; 👁 Pogledaj otvara sve podatke pre vraćanja.</div>'+
+    '<div class="field-hint" style="margin-bottom:14px;">Obrisani termini, uklonjene hotel kartice, redovi finansija i iznosi iz Privremene kase čekaju ovde toliko dana, pa se sami trajno brišu. Uz svaku stavku piše kad je obrisana (za Kasu: datum samih naplata); 👁 Pogledaj otvara sve podatke pre vraćanja.</div>'+
     '<div id="trashList"></div>');
   wireBackspace(document.getElementById('trashDaysInput'), null);
   wireDaysField('trashDaysInput', getTrashDays,
@@ -6251,7 +6262,7 @@ function renderTrashList(){
         return '<div class="trash-item'+(sel?' sel':'')+'" data-id="'+escapeHtml(x.id)+'" onclick="trashToggle(this.dataset.id)">'+
         '<span class="trash-check">'+(sel?'✓':'')+'</span>'+
         '<div class="trash-tx"><div class="trash-name">'+escapeHtml('💵 Kasa: '+kasaNum(ku)+' din'+(x.kasa.predato ? ' ('+kr.length+' '+naplataRec(kr.length)+')' : (kr[0]&&kr[0].opis ? ' · '+kr[0].opis : '')))+'</div>'+
-        '<div class="trash-sub">'+escapeHtml((x.kasa.predato ? 'predato u kasu' : 'obrisano iz kase')+' · '+leftTx)+'</div></div></div>'; }
+        '<div class="trash-sub">'+escapeHtml(kasaPeriod(kr)+(x.kasa.predato ? 'predato u kasu' : 'obrisano iz kase')+' · '+(left <= 1 ? 'briše se danas' : 'još '+left+' '+daniRec(left)))+'</div></div></div>'; }   /* v103: datum naplata, ne brisanja */
       if(x.hred){ const hr = x.hred, r = hr.red || {};
         return '<div class="trash-item'+(sel?' sel':'')+'" data-id="'+escapeHtml(x.id)+'" onclick="trashToggle(this.dataset.id)">'+
         '<span class="trash-check">'+(sel?'✓':'')+'</span>'+
@@ -6417,7 +6428,7 @@ function openHelpScreen(){
     { t:'Izmena podataka', c:'Dodir na polje ga osenči: Backspace te vrati na prethodno polje bez brisanja, a prvo slovo ili mikrofon zameni stari tekst novim. Drugi dodir vraća tekst u polje za uređivanje dela teksta. Ako izađeš bez unosa, stari tekst ostaje. Taster za brisanje na označenom ili praznom polju ne briše, nego te vrati na prethodno polje. Polje u kom si ima okvir u boji teme; pri prelasku u njega (strelica, taster za brisanje ili dodir) kratko zatreperi, da odmah vidiš gde si.' },
     { t:'Obaveštenja', c:'Sve poruke aplikacije pojavljuju se gore, u okviru sa velikim slovima: zeleno kad je nešto urađeno, crveno kad nešto nije uspelo. Okvir nestane sam (posle 4 sekunde, greška posle 6).' },
     { t:'Brisanje prevlačenjem', c:'U prikazu spiska povuci karticu prstom ulevo: ispod nje se pojavi crveno dugme "Izbriši". Dodir na njega traži potvrdu, pa termin ide u korpu. Dodir bilo gde drugde vraća karticu na mesto.' },
-    { t:'Korpa', c:'Obrisan termin i uklonjena hotel kartica (🏨) idu u korpu (Podešavanja → Korpa) i tamo čekaju zadati broj dana (podrazumevano 30; menja se gore u korpi), pa se sami trajno brišu. Uz svaku stavku piše datum i vreme brisanja. 👁 Pogledaj (desno na stavci) otvara sve obrisane podatke samo za čitanje — da proveriš pre vraćanja — i tu je dugme ↩ Vrati. U korpi izabereš stavke, pa "Vrati" ili "Obriši trajno". Korpa ne ulazi u rezervnu kopiju.' },
+    { t:'Korpa', c:'Obrisan termin i uklonjena hotel kartica (🏨) idu u korpu (Podešavanja → Korpa) i tamo čekaju zadati broj dana (podrazumevano 30; menja se gore u korpi), pa se sami trajno brišu. Uz svaku stavku piše datum i vreme brisanja; za Kasu datum (ili period, npr. 5.–6.12.) samih naplata. 👁 Pogledaj (desno na stavci) otvara sve obrisane podatke samo za čitanje — da proveriš pre vraćanja — i tu je dugme ↩ Vrati. U korpi izabereš stavke, pa "Vrati" ili "Obriši trajno". Korpa ne ulazi u rezervnu kopiju.' },
     { t:'Rezervna kopija', c:'Podaci se čuvaju samo u Chrome-u na ovom telefonu. Podešavanja → Rezervna kopija: "Podeli kopiju" šalje kopiju na Google Drive ili mejlom (ime kopije ima datum i vreme), "Izvezi bekap" preuzima fajl, "Uvezi bekap" vraća termine iz kopije (.json ili .txt), zajedno sa slikama vozila. Crvena traka gore podseća kad je prošlo više dana od poslednje kopije.' },
     { t:'Dnevnik grešaka', c:'Kad se desi greška, aplikacija je tiho zapiše. Tada u Podešavanjima, ispod broja verzije, sitno crveno piše koliko ih ima — dodir otvara dnevnik. "Kopiraj" stavi ceo dnevnik u međuspremnik, da ga nalepiš u čet; "Obriši dnevnik" ga prazni.' },
     { t:'Brojevi u podešavanjima', c:'Broj dana (podsetnik za bekap, korpa) menjaš u polju, pa dodirneš "Sačuvaj" pored njega ili Enter. Gore se pojavi potvrda. Dozvoljen je broj od 1 do 365. Gemini ključ se čuva tek dugmetom "Sačuvaj".' }
