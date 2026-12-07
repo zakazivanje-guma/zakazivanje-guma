@@ -323,7 +323,7 @@
   /* v96 (Zoran 6.12., modul obavestenja v2): obaveštenje LEBDI preko gornjeg reda — ekran se NE spušta (trzaj, gubi se mesto rada,
      red u izmeni padne pod tastaturu). Dodir na obaveštenje ga zatvara; dodir ne prolazi do dugmeta ispod. */
   #noteTop{ background:transparent !important; height:auto !important; z-index:500 !important; }
-  #noteTop .note-bar{ pointer-events:auto; cursor:pointer; background:color-mix(in srgb, var(--note-c) 22%, var(--bg-card)); box-shadow:0 6px 22px rgba(0,0,0,.28); }
+  #noteTop .note-bar{ pointer-events:auto; cursor:pointer; touch-action:none; background:color-mix(in srgb, var(--note-c) 22%, var(--bg-card)); box-shadow:0 6px 22px rgba(0,0,0,.28); }
   /* ---- v49: iskačući prozori gore, ispod zamrznutog zaglavlja (--pop-top meri updatePopTop) ---- */
   .modal-backdrop .modal:not(.full):not(.form-full){ top:var(--pop-top); transform:translateX(-50%); max-height:calc(100% - var(--pop-top) - 16px); padding-bottom:22px; }
   .home-sheet-bg{ align-items:flex-start; padding-top:var(--pop-top); box-sizing:border-box; }
@@ -3547,7 +3547,7 @@ function getApiKey(){ const k=lsGet('zg:apiKey'); return (k && k.value) ? k.valu
 function setApiKey(v){ return persistChecked('zg:apiKey', v); }
 
 /* ---------- OBAVEŠTENJA (v49, kao Troškovi; Zoran 14.10.: pravougaoni prozor sa velikim tekstom) ----------
-   Uvek gore; v96 (modul v2): lebdi preko gornjeg reda, ekran se ne pomera; dodir na obaveštenje ga zatvara.
+   Uvek gore; v96 (modul v2): lebdi preko gornjeg reda, ekran se ne pomera; dodir na obaveštenje ga zatvara; v104 (modul v3): i gurni nagore.
    Bez ✕: dodir ne zatvara, stoji 4 s (greška 6 s) i nestane sam; dok je prst na ekranu, sačeka da se podigne
    (najviše još 4 s), da se ekran ne pomeri pod prstom. showBanner i showQuickToast idu ovde. */
 /* MODUL obavestenja v1 */
@@ -3584,7 +3584,16 @@ function renderNote(){
       + '</span><span class="note-tx"></span>';
     const tx = bar.querySelector('.note-tx'); if(_note.html){ tx.innerHTML = _note.html; tx.classList.add('dva'); } else tx.textContent = _note.text;
     bar.addEventListener('mousedown', e=>e.preventDefault());   /* v96: fokus (tastatura) ostaje gde je bio */
-    bar.addEventListener('click', e=>{ e.stopPropagation(); hideNote(); });   /* v96: dodir zatvara, ne prolazi ispod */
+    bar.addEventListener('click', e=>{ e.stopPropagation(); if(bar._swiped) return; hideNote(); });   /* v96: dodir zatvara, ne prolazi ispod */
+    /* MODUL obavestenja v3 (Troškovi v49; Zoran 7.12.): gurnuto nagore — prati prst i odlazi; malo pomeranje ili nadole — vraća se */
+    let y0 = null, dy = 0;
+    bar.addEventListener('pointerdown', e=>{ y0 = e.clientY; dy = 0; bar._swiped = false; bar.style.transition = 'none'; try{ bar.setPointerCapture(e.pointerId); }catch(x){} });
+    bar.addEventListener('pointermove', e=>{ if(y0 === null) return; dy = Math.min(0, e.clientY - y0); if(dy < -6) bar._swiped = true;
+      bar.style.transform = 'translateY(' + dy + 'px)'; bar.style.opacity = String(Math.max(0.2, 1 + dy / 160)); });
+    const end = ()=>{ if(y0 === null) return; y0 = null; bar.style.transition = 'transform .18s ease-out, opacity .18s ease-out';
+      if(dy < -30){ bar.style.transform = 'translateY(-140%)'; bar.style.opacity = '0'; setTimeout(()=>{ if(bar.isConnected) hideNote(); }, 180); }
+      else { bar.style.transform = ''; bar.style.opacity = ''; } };
+    bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
     top.appendChild(bar);
   }
   updatePopTop();
@@ -4362,7 +4371,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 103; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 104; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -6426,7 +6435,7 @@ function openHelpScreen(){
     { t:'Sortiranje', c:'Dugme ⇅ gore (pored prikaza i podešavanja) otvara „Sortiraj“: "Datum i vreme" ređa termine po danu, pa po vremenu. "Ručno (ručke)" prikaže ručku (⠿) desno na svakoj kartici: drži je i prevuci karticu na novo mesto, u okviru istog dana. Ručni redosled se pamti.' },
     { t:'Datumi', c:'Svako polje za datum (termin, hotel kartica, finansije) piše dan.mesec.godina. (npr. 18.11.2026.). Dodir na polje otvara kalendar telefona — on sam izgleda po jeziku telefona/Chrome-a.' },
     { t:'Izmena podataka', c:'Dodir na polje ga osenči: Backspace te vrati na prethodno polje bez brisanja, a prvo slovo ili mikrofon zameni stari tekst novim. Drugi dodir vraća tekst u polje za uređivanje dela teksta. Ako izađeš bez unosa, stari tekst ostaje. Taster za brisanje na označenom ili praznom polju ne briše, nego te vrati na prethodno polje. Polje u kom si ima okvir u boji teme; pri prelasku u njega (strelica, taster za brisanje ili dodir) kratko zatreperi, da odmah vidiš gde si.' },
-    { t:'Obaveštenja', c:'Sve poruke aplikacije pojavljuju se gore, u okviru sa velikim slovima: zeleno kad je nešto urađeno, crveno kad nešto nije uspelo. Okvir nestane sam (posle 4 sekunde, greška posle 6).' },
+    { t:'Obaveštenja', c:'Sve poruke aplikacije pojavljuju se gore, u okviru sa velikim slovima: zeleno kad je nešto urađeno, crveno kad nešto nije uspelo. Okvir lebdi preko gornjeg reda — ekran ispod se ne pomera. Nestane sam (posle 4 sekunde, greška posle 6); ranije: dodirni ga ili ga prstom gurni nagore (dodir ne pogađa dugme ispod, tastatura ostaje).' },
     { t:'Brisanje prevlačenjem', c:'U prikazu spiska povuci karticu prstom ulevo: ispod nje se pojavi crveno dugme "Izbriši". Dodir na njega traži potvrdu, pa termin ide u korpu. Dodir bilo gde drugde vraća karticu na mesto.' },
     { t:'Korpa', c:'Obrisan termin i uklonjena hotel kartica (🏨) idu u korpu (Podešavanja → Korpa) i tamo čekaju zadati broj dana (podrazumevano 30; menja se gore u korpi), pa se sami trajno brišu. Uz svaku stavku piše datum i vreme brisanja; za Kasu datum (ili period, npr. 5.–6.12.) samih naplata. 👁 Pogledaj (desno na stavci) otvara sve obrisane podatke samo za čitanje — da proveriš pre vraćanja — i tu je dugme ↩ Vrati. U korpi izabereš stavke, pa "Vrati" ili "Obriši trajno". Korpa ne ulazi u rezervnu kopiju.' },
     { t:'Rezervna kopija', c:'Podaci se čuvaju samo u Chrome-u na ovom telefonu. Podešavanja → Rezervna kopija: "Podeli kopiju" šalje kopiju na Google Drive ili mejlom (ime kopije ima datum i vreme), "Izvezi bekap" preuzima fajl, "Uvezi bekap" vraća termine iz kopije (.json ili .txt), zajedno sa slikama vozila. Crvena traka gore podseća kad je prošlo više dana od poslednje kopije.' },
