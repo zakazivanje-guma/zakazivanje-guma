@@ -1090,6 +1090,20 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .oz-it{ position:relative; z-index:1; touch-action:pan-y; display:flex; align-items:center; justify-content:space-between; width:100%; font-family:inherit; font-size:16px; color:var(--text); text-align:left; padding:11px 12px; border:1px solid var(--line); border-radius:12px; margin:0 0 8px; background:var(--bg-elevated); cursor:pointer; box-sizing:border-box; }
 .oz-sw{ font-size:13px; font-weight:700; border-radius:8px; padding:4px 10px; background:var(--green-deep); color:#fff; }
 .oz-sw.off{ background:var(--line); color:var(--text-dim); }
+.ks-subr{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.ks-subr .ks-sub{ flex:1; min-width:0; }
+.ks-pr{ flex:none; font-family:inherit; font-size:14px; font-weight:700; border-radius:10px; padding:6px 11px; background:var(--bg-elevated); border:1.5px solid var(--line); color:var(--text); cursor:pointer; }
+.nz, .pz .nz{ display:inline-block; font-size:13px; font-weight:700; border-radius:7px; padding:2px 9px; background:var(--bg-elevated); border:1px solid var(--line); color:var(--text); }
+.pz{ display:inline-block; margin:0 10px 6px 0; white-space:nowrap; }
+.kp-it{ position:relative; z-index:1; touch-action:pan-y; background:var(--bg-card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:0 0 10px; }
+.kp-it .t{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+.kp-it .d{ font-size:14px; color:var(--text-dim); } .kp-it .u{ font-size:20px; font-weight:800; color:var(--text); }
+.kp-it .z{ margin-top:8px; }
+.oz-sw{ white-space:nowrap; }
+.oz-pen{ margin-left:10px; padding:2px 8px; font-size:16px; opacity:.75; cursor:pointer; }
+.oz-edr{ gap:8px; cursor:default; }
+.oz-edr textarea{ flex:1; min-width:0; font-family:inherit; font-size:16px; padding:8px 10px; border:1.5px solid var(--green-deep); border-radius:10px; background:var(--bg-card); color:var(--text); resize:none; }
+.oz-ok{ flex:none; width:48px; height:40px; border:none; border-radius:10px; background:var(--green-deep); color:var(--on-accent, #fff); font-size:20px; cursor:pointer; }
 .oz-new{ display:flex; gap:8px; align-items:stretch; }
 .oz-new textarea{ flex:1; min-width:0; font-family:inherit; font-size:16px; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:var(--bg-card); color:var(--text); resize:none; }
 .oz-new .send-btn{ flex:none; width:56px; border-radius:12px; font-size:24px; }
@@ -1710,7 +1724,7 @@ function persistChecked(key, val){ if(!lsSet(key, val)){ warnSaveFailed(); retur
 function buildBackup(){
   /* v36: slike vozila (IndexedDB) idu u kopiju posebno, jednom po vozilu */
   const vozila = [...SLIKE.keys()].map(id=>{ const o = VOPIS.get(id) || {}; return { id: id, slike: SLIKE.get(id).slice(), opis: o.opis || '', sig: o.sig || '' }; });
-  return { app:'zakazivanje-guma', version:1, exportedAt: new Date().toISOString(), items: items, vozila: vozila, hotel: hotel, kasa: kasa, kasaOz: (loadKasaOz(), kasaOz), slikeNazivi: PNAZ, slikeStrelice: PSTR, settings: settings, backupIntervalDays: getBackupIntervalDays() };
+  return { app:'zakazivanje-guma', version:1, exportedAt: new Date().toISOString(), items: items, vozila: vozila, hotel: hotel, kasa: kasa, kasaOz: (loadKasaOz(), kasaOz), kasaPred: (loadKasaPred(), kasaPred), slikeNazivi: PNAZ, slikeStrelice: PSTR, settings: settings, backupIntervalDays: getBackupIntervalDays() };
 }
 
 /* v54 (uzor Troškovi v34/v37): „Podeli kopiju“ — Androidov meni za deljenje (Google Drive, mejl…). Chrome ne deli .json
@@ -1888,6 +1902,7 @@ function applyBackup(backup){
   persistItems();
   if(Array.isArray(backup.kasa)){ kasa = backup.kasa; persistKasa(); }   /* v67 */
   if(Array.isArray(backup.kasaOz)){ kasaOz = backup.kasaOz.filter(o=>o && o.n); persistKasaOz(); }   /* v95 */
+  if(Array.isArray(backup.kasaPred)){ kasaPred = backup.kasaPred; persistKasaPred(); }   /* v101 */
   if(Array.isArray(backup.hotel)){ hotel = backup.hotel; hotel.forEach(hotelMigr); persistHotel(); localStorage.setItem('zg:hotelUvoz1', localStorage.getItem('zg:hotelUvoz1') || new Date().toISOString()); }   /* v40; starija kopija bez hotela ga ne briše */
   /* v36: slike vozila iz kopije idu u IndexedDB; vozila kojih nema u kopiji (a nisu u korpi) se brišu */
   const voz = Array.isArray(backup.vozila) ? backup.vozila.filter(x=>x && x.id && Array.isArray(x.slike) && x.slike.length) : [];
@@ -4345,7 +4360,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 100; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 101; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5856,6 +5871,43 @@ function persistKasa(){ return persistChecked('zg:kasa', JSON.stringify(kasa)); 
    ujedno prekidač: radi samo za izabranu naplatu (izmena) ili novu dok kucaš; bez toga samo poruka. Oznake za novu se gase posle upisa.
    Spisak oznaka zg:kasaOz [{n, vid}] (u bekapu): 🏷 + bira koje se vide; oznaka koju ima neka naplata u kasi vidi se do Predato. */
 let kasaOz = [], kasaNovOz = [], kasaOzFn = null;
+/* v101 (Zoran 7.12.): 📒 PREDAJE — trajan spisak predaja (zbirovi po oznaci preživljavaju Predato; korpa se briše posle N dana
+   i ne ide u bekap). zg:kasaPred [{id, vreme, uk, n, oz:[[naziv, suma, broj]]}] u bekapu. Vraćanje predaje iz korpe briše njen red. */
+let kasaPred = [], kasaPredFn = null;
+function loadKasaPred(){ try{ const v = JSON.parse(localStorage.getItem('zg:kasaPred')||'[]'); kasaPred = Array.isArray(v) ? v : []; }catch(e){ kasaPred = []; } }
+function persistKasaPred(){ return persistChecked('zg:kasaPred', JSON.stringify(kasaPred)); }
+function kasaOzZbirovi(L){
+  const m = new Map();
+  L.slice().sort((x,y)=> String(x.vreme).localeCompare(String(y.vreme))).forEach(r=>(r.oz||[]).forEach(n=>{ const k = ozKey(n); const e = m.get(k) || [n, 0, 0]; e[1] += Number(r.iznos)||0; e[2]++; m.set(k, e); }));
+  return [...m.values()];
+}
+function kasaZbHtml(z){ return z.map(e=>'<span class="pz"><span class="nz">'+escapeHtml(e[0])+'</span> <b>'+kasaNum(e[1])+'</b> ('+e[2]+')</span>').join(''); }
+function kasaPredOpen(){
+  if(document.getElementById('kpBackdrop')) return;
+  loadKasaPred();
+  const ae = document.activeElement; if(ae && ae.blur) ae.blur();
+  const b = document.createElement('div'); b.className = 'modal-backdrop'; b.id = 'kpBackdrop';
+  b.innerHTML = '<div class="modal form-full zf kp"><div class="ff-head"><h2 class="serif">📒 Predaje</h2><button class="modal-close-x" onclick="closeOverlay(kasaPredFn)" aria-label="Zatvori">✕</button></div>'+
+    '<div class="ff-body"><div id="kpList"></div><div class="field-hint" style="margin:6px 2px 0;">Svaka ✓ Predato sa zbirom po oznakama. Čuva se trajno i ulazi u rezervnu kopiju. Prevuci ulevo = izbriši.</div></div></div>';
+  document.body.appendChild(b);
+  kasaPredList();
+  kasaPredFn = ()=>{ const x = document.getElementById('kpBackdrop'); if(x) x.remove(); kasaPredFn = null; };
+  pushOverlay(kasaPredFn);
+}
+function kasaPredList(){
+  const l = document.getElementById('kpList'); if(!l) return;
+  const L = kasaPred.slice().sort((x,y)=> String(y.vreme).localeCompare(String(x.vreme)));
+  const dl = iso=>{ const d = new Date(iso); return isNaN(d) ? '' : DANI_V[d.getDay()].slice(0,3)+', '+d.getDate()+'.'+(d.getMonth()+1)+'. '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  l.innerHTML = L.length ? L.map(p=>'<div class="kp-it" data-id="'+escapeHtml(p.id)+'"><div class="t"><span class="d">'+escapeHtml(dl(p.vreme))+' · '+p.n+' '+naplataRec(p.n)+'</span><span class="u">'+kasaNum(p.uk)+'</span></div>'+
+      ((p.oz||[]).length ? '<div class="z">'+kasaZbHtml(p.oz)+'</div>' : '')+'</div>').join('')
+    : '<div class="field-hint" style="margin:8px 2px 12px;">Još nema predaja. Posle ✓ Predato ovde ostaje zbir.</div>';
+  l.querySelectorAll('.kp-it').forEach(t=> swipeToDelete(t, null, false, false, ()=>kasaPredDel(t.dataset.id)));
+}
+function kasaPredDel(id){
+  const p = kasaPred.find(x=>x.id===id); if(!p) return;
+  showConfirm('Izbrisati iz 📒 Predaje zapis od '+datVreme(p.vreme)+' ('+kasaNum(p.uk)+' din)? Ne može se vratiti.', ()=>{
+    const pre = kasaPred; kasaPred = kasaPred.filter(x=>x!==p); if(!persistKasaPred()){ kasaPred = pre; return; } kasaPredList(); showNote('Zapis predaje je izbrisan.'); });
+}
 function loadKasaOz(){ try{ const v = JSON.parse(localStorage.getItem('zg:kasaOz')||'[]'); kasaOz = Array.isArray(v) ? v.filter(o=>o && o.n) : []; }catch(e){ kasaOz = []; } }
 function persistKasaOz(){ return persistChecked('zg:kasaOz', JSON.stringify(kasaOz)); }
 function ozKey(n){ return String(n||'').trim().toLocaleLowerCase('sr'); }
@@ -5908,20 +5960,46 @@ function kasaOzOpen(){
     '<div class="oz-list" id="ozList"></div>'+
     '<div class="oz-new"><textarea class="one-line" id="ozIn" rows="1" wrap="off" enterkeyhint="done" placeholder="Nova oznaka (npr. Račun)" aria-label="Nova oznaka" autocomplete="off" spellcheck="false"></textarea>'+
     '<button type="button" class="send-btn" onmousedown="event.preventDefault()" onclick="kasaOzNova()">+</button></div>'+
-    '<div class="field-hint" style="margin:8px 2px 0;">Dodir = vidi se / skrivena. Prevuci ulevo = izbriši. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato.</div></div>';
+    '<div class="field-hint" style="margin:8px 2px 0;">Dodir = vidi se / skrivena. ✎ = preimenuj (i u naplatama). Prevuci ulevo = izbriši. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato.</div></div>';
   document.body.appendChild(b);
   const inp = document.getElementById('ozIn');
   inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); kasaOzNova(); } });
   inp.addEventListener('input', ()=>{ if(/[\r\n]/.test(inp.value)) inp.value = inp.value.replace(/[\r\n]+/g, ' '); });
   kasaOzList();
-  kasaOzFn = ()=>{ const x = document.getElementById('ozBackdrop'); if(x) x.remove(); kasaOzFn = null; kasaOzBar(); };
+  kasaOzFn = ()=>{ const x = document.getElementById('ozBackdrop'); if(x) x.remove(); kasaOzFn = null; kasaOzEdI = -1; kasaOzBar(); };
   pushOverlay(kasaOzFn);
 }
 function kasaOzList(){
   const l = document.getElementById('ozList'); if(!l) return;
-  l.innerHTML = kasaOz.length ? kasaOz.map((o,i)=>'<button type="button" class="oz-it" data-i="'+i+'" onclick="kasaOzVid(+this.dataset.i)"><span>'+escapeHtml(o.n)+'</span><span class="oz-sw'+(o.vid ? '' : ' off')+'">'+(o.vid ? '✓ vidi se' : 'skrivena')+'</span></button>').join('')
+  l.innerHTML = kasaOz.length ? kasaOz.map((o,i)=> i === kasaOzEdI
+      ? '<div class="oz-it oz-edr"><textarea class="one-line" id="ozEd" rows="1" wrap="off" enterkeyhint="done" aria-label="Naziv oznake" autocomplete="off" spellcheck="false"></textarea><button type="button" class="oz-ok" onmousedown="event.preventDefault()" onclick="kasaOzPreimenuj()">✓</button></div>'
+      : '<button type="button" class="oz-it" data-i="'+i+'" onclick="kasaOzVid(+this.dataset.i)"><span>'+escapeHtml(o.n)+'<span class="oz-pen" role="button" aria-label="Preimenuj" onclick="event.stopPropagation(); kasaOzEdit('+i+')">✎</span></span><span class="oz-sw'+(o.vid ? '' : ' off')+'">'+(o.vid ? '✓ vidi se' : 'skrivena')+'</span></button>').join('')
     : '<div class="field-hint" style="margin:4px 2px 10px;">Još nema oznaka — upiši prvu dole.</div>';
-  l.querySelectorAll('.oz-it').forEach(t=> swipeToDelete(t, null, false, false, ()=>kasaOzDel(+t.dataset.i)));
+  l.querySelectorAll('button.oz-it').forEach(t=> swipeToDelete(t, null, false, false, ()=>kasaOzDel(+t.dataset.i)));
+  const ed = document.getElementById('ozEd');
+  if(ed){ ed.value = kasaOz[kasaOzEdI].n; ed.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); kasaOzPreimenuj(); } });
+    ed.addEventListener('input', ()=>{ if(/[\r\n]/.test(ed.value)) ed.value = ed.value.replace(/[\r\n]+/g, ' '); });
+    ed.focus(); try{ ed.setSelectionRange(ed.value.length, ed.value.length); }catch(e){} }
+}
+/* v101 (Zoran 7.12.): ✎ preimenuj — važi za sve naplate u kasi; isti naziv kao postojeća oznaka = spajanje. Predaje (📒) ostaju sa starim imenom. */
+let kasaOzEdI = -1;
+function kasaOzEdit(i){ kasaOzEdI = (kasaOzEdI === i) ? -1 : i; kasaOzList(); }
+function kasaOzPreimenuj(){
+  const ed = document.getElementById('ozEd'), o = kasaOz[kasaOzEdI]; if(!ed || !o) return;
+  const n = ed.value.replace(/\s+/g,' ').trim(), stari = o.n;
+  if(!n){ showNote('Upiši naziv oznake.', {warn:true}); return; }
+  if(n.length > 24){ showNote('Naziv je predugačak (najviše 24 slova).', {warn:true}); return; }
+  if(n === stari){ kasaOzEdI = -1; kasaOzList(); return; }
+  const preO = JSON.stringify(kasaOz), preK = JSON.stringify(kasa);
+  const drugi = kasaOz.find(x=>x!==o && ozKey(x.n)===ozKey(n));
+  if(drugi){ drugi.vid = drugi.vid || o.vid; kasaOz = kasaOz.filter(x=>x!==o); } else o.n = n;
+  const novi = drugi ? drugi.n : n;
+  kasa.forEach(r=>{ if(!(r.oz||[]).some(x=>ozKey(x)===ozKey(stari))) return; const out = [];
+    r.oz.forEach(x=>{ const y = ozKey(x)===ozKey(stari) ? novi : x; if(!out.some(z=>ozKey(z)===ozKey(y))) out.push(y); }); r.oz = out; });
+  kasaNovOz = kasaNovOz.map(x=> ozKey(x)===ozKey(stari) ? novi : x).filter((x,i,a)=> a.findIndex(z=>ozKey(z)===ozKey(x))===i);
+  if(!persistKasaOz() || !persistKasa()){ kasaOz = JSON.parse(preO); kasa = JSON.parse(preK); kasaOzList(); return; }
+  kasaOzEdI = -1; kasaOzList(); renderKasa();
+  showNote(drugi ? '„'+stari+'“ spojeno sa „'+novi+'“' : 'Preimenovano: „'+stari+'“ → „'+novi+'“');
 }
 function kasaOzVid(i){ const o = kasaOz[i]; if(!o) return; o.vid = !o.vid; if(!persistKasaOz()){ o.vid = !o.vid; return; } kasaOzList(); kasaOzBar(); }
 function kasaOzNova(){
@@ -5943,7 +6021,7 @@ function kasaOzDel(i){
 }
 function kasaSum(l){ return (l||kasa).reduce((a,r)=>a+(Number(r.iznos)||0), 0); }
 function kasaNum(n){ return String(Math.round(Number(n)||0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-function naplataRec(n){ const a = n%10, b = n%100; return a===1 && b!==11 ? 'naplata' : 'naplate'; }
+function naplataRec(n){ const a = n%10, b = n%100; return (a>=2 && a<=4 && (b<12 || b>14)) ? 'naplate' : 'naplata'; }   /* v101: 1 naplata, 2–4 naplate, 5+ i 11–14 naplata */
 /* v79 (Zoran 28.11.): uvek datum i vreme (i u korpi: kad je obrisano); godina samo ako nije tekuća */
 function datVreme(x){ const d = new Date(x); if(isNaN(d)) return ''; const p = n=>String(n).padStart(2,'0');
   return d.getDate()+'.'+(d.getMonth()+1)+'.'+(d.getFullYear()!==new Date().getFullYear() ? d.getFullYear()+'.' : '')+' '+p(d.getHours())+':'+p(d.getMinutes()); }
@@ -5960,7 +6038,7 @@ function openKasa(){
     '<div class="ks-hl"><button class="modal-close-x" onclick="closeKasa()" aria-label="Zatvori">✕</button><h2 class="serif">Kasa</h2>'+
     '<button type="button" class="ks-pred" id="ksDone" onclick="kasaPredato()">✓ Predato</button></div>'+
     '<div class="ks-sum"><small>UKUPNO</small><b id="ksSum">0</b></div></div>'+
-    '<div class="ks-top"><div class="ks-sub" id="ksSub"></div><div class="ks-oz" id="ksOz"></div></div>'+
+    '<div class="ks-top"><div class="ks-subr"><div class="ks-sub" id="ksSub"></div><button type="button" class="ks-pr" onmousedown="event.preventDefault()" onclick="kasaPredOpen()">📒 Predaje</button></div><div class="ks-oz" id="ksOz"></div></div>'+
     '<div class="ff-body ks-body"><div class="ks-list" id="ksList"></div></div>'+
     /* v68 (Zoran 21.11.): bez teksta-primera u poljima — opis stoji iznad polja */
     /* v82 (Zoran 28.11.): natpis u samom polju (Iznos / Opis) — nestaje kad kreneš da kucaš; bez crte iznad polja */
@@ -6065,9 +6143,9 @@ window.addEventListener('resize', ()=>{
     if(nA) showNote('Iznos '+kasaNum(nA)+(opis ? ' ('+opis+')' : '')+' NIJE upisan — tastatura spuštena pre ➤.', { warn:true, red:true }); }
 });
 function kasaDisarm(clear){ ['ksA','ksO'].forEach(k=>{ const el = document.getElementById(k); if(el && typeof disarmField==='function'){ disarmField(el, !clear); } }); }
-function kasaToTrash(redovi, predato){
+function kasaToTrash(redovi, predato, predId){
   const list = getTrash();
-  list.push({ id: uid('kt'), deletedAt: Date.now(), kasa: { redovi: JSON.parse(JSON.stringify(redovi)), predato: !!predato } });
+  list.push({ id: uid('kt'), deletedAt: Date.now(), kasa: Object.assign({ redovi: JSON.parse(JSON.stringify(redovi)), predato: !!predato }, predId ? { predId: predId } : {}) });
   return setTrash(list);
 }
 /* v82 (Zoran 28.11.): brisanje iznosa traži potvrdu, kao brisanje termina */
@@ -6086,14 +6164,23 @@ function kasaDelDo(id){
 }
 function kasaPredato(){
   if(!kasa.length) return;
-  const uk = kasaSum(), n = kasa.length;
-  showConfirm('Predato u kasu? Ukupno '+kasaNum(uk)+' din ('+n+' '+naplataRec(n)+'). Spisak se prazni, a ova predaja ide u korpu — može se vratiti.', ()=>{
-    if(!kasaToTrash(kasa, true)){ showBanner('Nije uspelo: na telefonu nema mesta za korpu. Isprazni korpu u Podešavanjima pa probaj ponovo.'); return; }
-    const pre = kasa; kasa = [];
-    if(!persistKasa()){ kasa = pre; return; }
+  const uk = kasaSum(), n = kasa.length, z = kasaOzZbirovi(kasa);
+  showConfirm('Predato u kasu? Ukupno '+kasaNum(uk)+' din ('+n+' '+naplataRec(n)+').', ()=>{
+    loadKasaPred();
+    const pid = uid('kp');
+    if(!kasaToTrash(kasa, true, pid)){ showBanner('Nije uspelo: na telefonu nema mesta za korpu. Isprazni korpu u Podešavanjima pa probaj ponovo.'); return; }
+    const pre = kasa, preP = kasaPred; kasa = [];
+    kasaPred = kasaPred.concat([{ id: pid, vreme: new Date().toISOString(), uk: uk, n: n, oz: z }]);
+    if(!persistKasa()){ kasa = pre; kasaPred = preP; return; }
+    if(!persistKasaPred()){ kasaPred = preP; }
     kasaEd = null; kasaDisarm(true); const a = document.getElementById('ksA'), o = document.getElementById('ksO'); if(a){ a.value=''; o.value=''; }
     renderKasa(); showNote('Predato u kasu: '+kasaNum(uk)+' din');
   }, 'Predato');
+  /* v101: u potvrdi i zbir po oznakama (pločice kao u redu) */
+  const p = document.querySelector('#confirmBackdrop p');
+  if(p) p.innerHTML = 'Predato u kasu?<br><b style="font-size:17px">Ukupno '+kasaNum(uk)+' din</b> ('+n+' '+naplataRec(n)+')'+
+    (z.length ? '<div style="margin:10px 0 6px;font-weight:700">Po oznakama:</div><div class="kp-z">'+kasaZbHtml(z)+'</div>' : '')+
+    '<div style="margin-top:10px">Spisak se prazni; zbir ostaje u 📒 Predaje. Predaja može da se vrati iz korpe.</div>';
 }
 /* ---------- KORPA (v48, po uzoru na Troškove v11; Zoranova odluka 14.10.: svaka aplikacija ima korpu) ----------
    Obrisana stavka (cela, sa slikom) čeka u korpi zadati broj dana (podrazumevano 30), zatim se trajno briše pri
@@ -6240,7 +6327,9 @@ function trashRestoreSelected(){
   }
   if(ck.length){ const pre = kasa.slice();   /* v67: vraćeno iz kase ide nazad u Privremenu kasu */
     ck.forEach(x=> (x.kasa.redovi||[]).forEach(r=>{ const c = Object.assign({}, r); if(kasa.some(y=>y.id===c.id)) c.id = uid('k'); kasa.push(c); }));
-    if(!persistKasa()){ kasa = pre; return; } renderKasa(); }
+    if(!persistKasa()){ kasa = pre; return; }
+    const pids = ck.map(x=>x.kasa.predId).filter(Boolean); if(pids.length){ loadKasaPred(); kasaPred = kasaPred.filter(p=>!pids.includes(p.id)); persistKasaPred(); }   /* v101: bez dvostrukog brojanja */
+    renderKasa(); }
   ct.forEach(x=>{
     const it = JSON.parse(JSON.stringify(x.item));
     if(items.some(i=>i.id===it.id)) it.id = uid('t');
@@ -6307,7 +6396,7 @@ function openHelpScreen(){
     { t:'Zauzeti sati', c:'U panelu „U koliko sati?“ sat u kome tog dana već ima zakazan termin je obojen i ima mali broj termina u uglu. Kad izabereš sat, ispod minuta piše ime klijenta koji je u to vreme, a ispod je spisak svih termina tog sata. Zauzeto može i dalje da se izabere (dva auta u isto vreme).' },
     { t:'Telefon i SMS', c:'Na kartici je broj napisan čitljivo (063 880 8260). Dok kucaš broj (u terminu i u hotel kartici), ispod polja se uživo ispisuje podeljen u grupe sa brojem cifara („066 390 00 · 8 cifara“), pa odmah vidiš da li fali ili je višak cifra; kad izađeš iz polja, broj ostaje upisan sa razmacima. U hotel kartici prevuci polje Telefon ulevo — ispod se pojavi zeleno 📞 Pozovi. U terminu: kad je polje prazno, 📞 otvara Telefon na spisku poziva (kopiraš broj, 📋 ga nalepi); kad je broj upisan, 📞 zove klijenta, a 💬 otvara Poruke sa gotovim podsetnikom („Poštovani, podsećamo Vas na termin za zamenu guma sutra u 12:00. Tire Time“) — samo dodirneš Pošalji. Kad broja nema, 📞 otvara Telefon (da prepišeš broj iz poziva), a 📋 nalepi kopirani broj.' },
     { t:'Hotel za gume', c:'Kvadrat 🏨 Hotel otvara spisak klijenata čije gume čuvaš, po grupama (svaka grupa na svojoj tamnijoj traci; kvadrati i traka sezone gore stoje, pomera se samo spisak): ⚠ Sporno (crveno, npr. nije došao na zamenu), Čekaju zamenu (broj u boji polja vremena) i ✓ Zamenjeno ove sezone (zeleno). Gore su kvadrati kao na početnom ekranu: Novi (nov hotel klijent), Pretraži (otvara polje za pretragu) i Završeno (klijenti čije gume više ne čuvamo, po mesecima; ponovni dodir ili korak nazad vraća spisak) i Excel (ceo hotel u Excel fajl u Preuzimanjima, uređen kao aplikacija: list Hotel po grupama Sporno / Čekaju zamenu / Zamenjeno / Završeno, list Finansije po klijentu sa sezonama u boji i zbirom; fajl deliš iz programa kojim ga otvaraš — Pošalji kao datoteku — ili iz Preuzimanja). Prevuci klijenta udesno → Završeno: ide u Završeno, a njegovo mesto je slobodno. U Završenom prevuci udesno → Vrati u hotel (ako je mesto u međuvremenu zauzeto, otvori se kartica da upišeš novo). Ispod kvadrata piše sezona (zimska 1.10.–kraj februara, letnja 1.3.–30.9.) i koliko je zamenjeno. Broj u kvadratu je mesto gde su gume. Pretraga po imenu, registraciji, dimenziji, brendu, adresi ili broju. Dodavanje: kvadrat Novi → izaberi klijenta iz termina (ili prazna kartica); ili u otvorenom terminu dugme „🏨 U hotel“ na slici; ili dugi pritisak na termin → 🏨 U hotel za gume. Uklanjanje: prevuci klijenta u spisku ulevo → Izbriši (pita pre brisanja) — kartica ide u korpu (Podešavanja → Korpa), odakle se vraća dugmetom Vrati, sa svim podacima i starim redovima.' },
-    { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod je broj naplata. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. OZNAKE (Račun, Euro, ime radnika…): 🏷 + gore otvara spisak — + Nova oznaka, dodir = vidi se / skrivena, prevuci ulevo = izbriši. Vidljive oznake stoje gore sa zbirom i brojem naplata (npr. Račun 10.000 (2)) i to su ujedno prekidači: dodirni naplatu u spisku, pa dodir na oznaku je doda ili skine (odmah se čuva); za novu naplatu dok kucaš iznos isto, a posle upisa se oznake gase. Naplata može imati više oznaka i tada ulazi u svaki taj zbir; UKUPNO se ne menja. Oznake naplate stoje u prvom redu (posle vremena), a opis tada ide u red ispod. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato. Dug opis: u spisku do 2 reda, a dodir na polje Opis u izmeni pokaže ceo tekst. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju (i oznake).' },
+    { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod je broj naplata. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. OZNAKE (Račun, Euro, ime radnika…): 🏷 + gore otvara spisak — + Nova oznaka, dodir = vidi se / skrivena, prevuci ulevo = izbriši. Vidljive oznake stoje gore sa zbirom i brojem naplata (npr. Račun 10.000 (2)) i to su ujedno prekidači: dodirni naplatu u spisku, pa dodir na oznaku je doda ili skine (odmah se čuva); za novu naplatu dok kucaš iznos isto, a posle upisa se oznake gase. Naplata može imati više oznaka i tada ulazi u svaki taj zbir; UKUPNO se ne menja. Oznake naplate stoje u prvom redu (posle vremena), a opis tada ide u red ispod. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato. ✎ pored oznake = preimenuj (važi i za naplate u kasi; isti naziv kao druga oznaka = spajanje). ✓ Predato u potvrdi pokaže i zbir po oznakama, a zbir ostaje trajno u 📒 Predaje (dugme desno od broja naplata; ulazi u rezervnu kopiju; prevuci ulevo = izbriši; predaja vraćena iz korpe se tu briše). Dug opis: u spisku do 2 reda, a dodir na polje Opis u izmeni pokaže ceo tekst. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju (i oznake).' },
     { t:'Hotel kartica', c:'U naslovu, pored broja hotela, piše koliko je zamena izvršeno (redovi finansija sa iznosom Zamena i završeni termini). Kartica je kao fascikla sa dva lista: 👤 Klijent i gume (krem; slike i podaci) i 💰 Finansije (zeleno) — jezičci ispod naslova, na jezičku Finansije piše datum poslednjeg reda. Prevuci levo ili desno bilo gde van slike → drugi list, u krug (prevlačenje po slici lista slike). Jedno Sačuvaj i ↶ ↷ važe za obe strane. Duga adresa: dodir raširi polje preko celog reda da se vidi cela; izlazak ga vraća u jedan red. 🤖 AI gore: AI ne čita slike sam — dodir na 🤖 otvori slike kartice, označiš one na kojima je tablica ili guma i dodirneš Pročitaj (kad je u kartici samo jedna slika, čita je odmah). AI pročita gumu (dimenzija, brend, godina — u okvir po oznaci 3PMSF) i tablicu i upiše ih samo u prazna polja, zeleno označeno — proveri, pa Sačuvaj. God. = godina proizvodnje gume (DOT). Dole su 📷 Slikaj i 🖼️ Galerija (slike vozila idu u karticu), zatim Zakaži, Zamena sezone, Otkaži i Sačuvaj. Redom: Ime i prezime | Adresa, Telefon | Mesto (broj gde su gume), Auto | Registracija; zatim žuti okvir ☀️ Letnje i plavi ❄️ Zimske — svaki sa Dimenzija | Brend, a u naslovnom redu okvira Alu / Čelik (felna) i God. (dimenziju kucaš samo ciframa na brojevnoj tastaturi, npr. 2156517 → 215/65 R17; dodir na Alu ili Čelik označi kvačicom, ponovni dodir skida; bez oznake = bez felne); pa Status (Aktivan, ⚠ Sporno, ✓ Završeno), „Kod nas su: letnje / zimske / ništa“, U hotelu od | Cena mesečno i Napomena. Gore su slike auta, iste kao u terminima: 📷 Slikaj i 🖼️ Galerija dodaju slike direktno u kartici, dodir na sliku otvara pregled (★ profilna, 🗑 briše); sve se čuva dugmetom Sačuvaj. Polja rade kao u terminu: dodir isprazni polje, a stari tekst se vidi osenčen (kucanje ili diktat upisuje novo, drugi dodir vraća stari tekst za ispravku, Backspace u praznom polju = korak nazad u prethodno polje, strelica na tastaturi = sledeće polje). Napomena se otvara preko celog ekrana kao u terminu (↶ ↷ Sačuvaj; nazad čuva samo napomenu, ostale izmene čekaju Sačuvaj). Ispod su finansije: zbir hotel, zamena i ukupno (Ukupno istaknuto tamno, na tamnijoj traci); redovi su po sezonama (traka sa nazivom sezone i zbirom; zima plavo, leto žuto, po datumu reda), i svaki red kao polja Datum, Hotel, Zamena i Napomena — dodir na polje i menjaš direktno, zbir se odmah preračuna; ＋ Dodaj red (gore, ispod zbira) dodaje nov red na vrh (korak nazad dok je prazan = odustaneš od reda); svaki red je svoja pločica, traka sezone sa zbirom je samo na prvoj pločici te sezone. Brisanje: dugi pritisak na red → označavanje (dodir označava još redova, Označi sve; ✕ ili nazad prekida), dole 🗑 Obriši označeno → potvrda; ↶ vraća, a na Sačuvaj obrisani redovi idu u korpu (Podešavanja → Korpa → Vrati ih vraća u karticu). Red sa oznakom „📅 iz termina“ je završen termin, trajno upisan u karticu: izmena tu menja i taj termin (iznos = hotel + zamena) i obrnuto. Hotel je trajna evidencija: brisanje termina (i iz Završenog ili korpe) NE briše red u hotelu — red se briše samo ovde, i tada na Sačuvaj i njegov termin iz Završenog ide u korpu zajedno sa redom. Jedino kad termin vratiš iz Završenog u zakazane (greškom označen kao urađen), njegov red sam nestaje. Dole: 📅 Zakaži (kartica se sačuva, pa kalendar i sat, pa nov termin sa podacima kartice — upisuje se na Sačuvaj), Zamena sezone (letnje ↔ zimske; red u finansije upisuješ sam), Otkaži, Sačuvaj.' },
     { t:'Termin hotel klijenta', c:'Na kartici na početnom ekranu pored imena piše 🏨 i broj (⚠ ako je sporno). U terminu je traka „Hotel br. … · kod nas: …“ — dodir otvara hotel karticu. Iznos je podeljen: Zamena + Hotel = Ukupno; Hotel se sam predloži (meseci od prošle zamene × cena), a možeš ga promeniti. Kad termin prevučeš u Završeno, klijent prelazi u „zamenjeno ove sezone“, a kod nas se okrene (posle zimske zamene: letnje). Ako termin vratiš iz Završenog, vrati se i to.' },
     { t:'Nesačuvana izmena', c:'Ako u terminu nešto promeniš pa ga zatvoriš bez čuvanja (✕, Otkaži, dodir van ili korak nazad), aplikacija pita „Sačuvati izmene?“: Sačuvaj čuva, Otkaži izmene zatvara termin bez promene. Dodir van prozora ili korak nazad vraća u termin.' },
