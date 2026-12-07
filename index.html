@@ -317,6 +317,9 @@
   .note-bar .note-ic{ flex:none; width:40px; height:40px; box-sizing:border-box; border-radius:50%; border:2px solid var(--note-c); color:var(--note-c); display:flex; align-items:center; justify-content:center; }
   .note-bar .note-tx{ min-width:0; flex:1; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
   .note-bar.warn .note-tx{ font-size:17px; -webkit-line-clamp:3; }
+  .note-bar .note-tx.dva{ display:flex; flex-direction:column; gap:2px; }
+  .note-tx.dva .l1, .note-tx.dva .l2{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .note-tx .nz{ display:inline-block; font-size:.8em; font-weight:700; border-radius:8px; padding:1px 10px; background:var(--bg-elevated); border:1px solid var(--line); color:var(--text); vertical-align:2px; }
   /* v96 (Zoran 6.12., modul obavestenja v2): obaveštenje LEBDI preko gornjeg reda — ekran se NE spušta (trzaj, gubi se mesto rada,
      red u izmeni padne pod tastaturu). Dodir na obaveštenje ga zatvara; dodir ne prolazi do dugmeta ispod. */
   #noteTop{ background:transparent !important; height:auto !important; z-index:500 !important; }
@@ -3539,7 +3542,7 @@ document.addEventListener('pointercancel', _notePtrUp, true);
 function showNote(msg, opt){
   opt = opt || {};
   if(!opt.warn && typeof saveFailActive==='function' && saveFailActive()) return;   /* v54: ne prekrivati „NIJE SAČUVANO!“ */
-  _note = { text: String(msg), warn: !!opt.warn, red: !!opt.red };
+  _note = { text: String(msg), warn: !!opt.warn, red: !!opt.red, html: opt.html || '' };   /* v100: html = već escapovan (kasa: pločice oznaka) */
   clearTimeout(_noteTimer); _noteWait = false;
   _noteTimer = setTimeout(noteTimeUp, opt.ms || (opt.warn ? 6000 : 4000));
   renderNote();
@@ -3562,7 +3565,7 @@ function renderNote(){
       ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="6.5" x2="12" y2="13.5"></line><line x1="12" y1="17.5" x2="12.01" y2="17.5"></line></svg>'
       : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>')
       + '</span><span class="note-tx"></span>';
-    bar.querySelector('.note-tx').textContent = _note.text;
+    const tx = bar.querySelector('.note-tx'); if(_note.html){ tx.innerHTML = _note.html; tx.classList.add('dva'); } else tx.textContent = _note.text;
     bar.addEventListener('mousedown', e=>e.preventDefault());   /* v96: fokus (tastatura) ostaje gde je bio */
     bar.addEventListener('click', e=>{ e.stopPropagation(); hideNote(); });   /* v96: dodir zatvara, ne prolazi ispod */
     top.appendChild(bar);
@@ -4342,7 +4345,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 99; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 100; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5879,7 +5882,11 @@ function kasaOzZn(r){ return (r.oz||[]).map(x=>'<span>'+escapeHtml(x)+'</span>')
 function kasaRedOz(r){ return (r.oz||[]).length ? '<span class="o ks-rl ks-rl1">'+kasaOzZn(r)+'</span>' : '<span class="o">'+escapeHtml(r.opis||'')+'</span>'; }
 /* v99 (Zoran 7.12.): obaveštenja kase istog oblika — radnja · br. N · iznos din · 🏷 oznake */
 function kasaBr(r){ return kasa.slice().sort((x,y)=> String(x.vreme).localeCompare(String(y.vreme))).indexOf(r) + 1; }
+/* v100 (Zoran 7.12.): oznaka u obaveštenju = ista pločica kao u redu; 1. red radnja (+ pločice), 2. red „br. N · iznos din“ */
+function kasaNz(n){ return '<span class="nz">'+escapeHtml(n)+'</span>'; }
+function kasaNoteDva(l1, r){ return '<span class="l1">'+l1+'</span><span class="l2">br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din</span>'; }
 function kasaNoteTx(radnja, r){ return radnja+' · br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din'+((r.oz||[]).length ? ' · 🏷 '+r.oz.join(', ') : ''); }
+function kasaNote(radnja, r){ showNote(kasaNoteTx(radnja, r), { html: kasaNoteDva(escapeHtml(radnja)+(r.oz||[]).map(x=>' '+kasaNz(x)).join(''), r) }); }
 function kasaOzBar(){ const e = document.getElementById('ksOz'); if(e) e.innerHTML = kasaOzHtml(); }
 function kasaOzTap(n){
   const cilj = kasaOzCilj();
@@ -5889,7 +5896,7 @@ function kasaOzTap(n){
   const pre = cilj.slice(); if(i >= 0) cilj.splice(i,1); else cilj.push(n);
   if(!persistKasa()){ cilj.length = 0; pre.forEach(x=>cilj.push(x)); return; }
   const r = kasa.find(x=>x.id===kasaEd);
-  renderKasa(); showNote('🏷 '+n+(i >= 0 ? ' skinuto' : ' dodato')+' · br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din');   /* v96/v99: za koju naplatu */
+  renderKasa(); showNote('🏷 '+n+(i >= 0 ? ' skinuto' : ' dodato')+' · br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din', { html: kasaNoteDva(kasaNz(n)+(i >= 0 ? ' skinuto' : ' dodato'), r) });   /* v96/v100 */
 }
 /* 🏷 + : spisak oznaka — dodir = vidi se / skrivena; + Nova; prevuci ulevo = izbriši */
 function kasaOzOpen(){
@@ -6011,7 +6018,7 @@ function kasaAdd(){
   if(!persistKasa()){ kasa = pre; return; }
   const bio = kasaEd; kasaEd = null; if(!bio) kasaNovOz = [];   /* v95: oznake se gase posle upisa (Zoran: 90% je keš) */
   a.value = ''; o.value = ''; renderKasa(); a.focus(); if(!bio) kasaNaDno();
-  showNote(zr ? kasaNoteTx(bio ? 'Izmenjeno' : 'Upisano', zr) : (bio ? 'Izmenjeno: ' : 'Upisano: ')+kasaNum(n)+' din');   /* v99 */
+  if(zr) kasaNote(bio ? 'Izmenjeno' : 'Upisano', zr); else showNote((bio ? 'Izmenjeno: ' : 'Upisano: ')+kasaNum(n)+' din');   /* v99/v100 */
 }
 function kasaEdit(id){
   const r = kasa.find(x=>x.id===id); if(!r) return;
