@@ -4371,7 +4371,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 104; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 105; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5946,8 +5946,8 @@ function kasaRedOz(r){ return (r.oz||[]).length ? '<span class="o ks-rl ks-rl1">
 function kasaBr(r){ return kasa.slice().sort((x,y)=> String(x.vreme).localeCompare(String(y.vreme))).indexOf(r) + 1; }
 /* v100 (Zoran 7.12.): oznaka u obaveštenju = ista pločica kao u redu; 1. red radnja (+ pločice), 2. red „br. N · iznos din“ */
 function kasaNz(n){ return '<span class="nz">'+escapeHtml(n)+'</span>'; }
-function kasaNoteDva(l1, r){ return '<span class="l1">'+l1+'</span><span class="l2">br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din</span>'; }
-function kasaNoteTx(radnja, r){ return radnja+' · br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din'+((r.oz||[]).length ? ' · 🏷 '+r.oz.join(', ') : ''); }
+function kasaNoteDva(l1, r){ return '<span class="l1">'+l1+'</span><span class="l2">'+kasaNum(r.iznos)+' din</span>'; }   /* v105 (Zoran 8.12.): bez rednog broja — mešao se sa iznosom */
+function kasaNoteTx(radnja, r){ return radnja+' · '+kasaNum(r.iznos)+' din'+((r.oz||[]).length ? ' · 🏷 '+r.oz.join(', ') : ''); }
 function kasaNote(radnja, r){ showNote(kasaNoteTx(radnja, r), { html: kasaNoteDva(escapeHtml(radnja)+(r.oz||[]).map(x=>' '+kasaNz(x)).join(''), r) }); }
 function kasaOzBar(){ const e = document.getElementById('ksOz'); if(e) e.innerHTML = kasaOzHtml(); }
 function kasaOzTap(n){
@@ -5958,7 +5958,7 @@ function kasaOzTap(n){
   const pre = cilj.slice(); if(i >= 0) cilj.splice(i,1); else cilj.push(n);
   if(!persistKasa()){ cilj.length = 0; pre.forEach(x=>cilj.push(x)); return; }
   const r = kasa.find(x=>x.id===kasaEd);
-  renderKasa(); showNote('🏷 '+n+(i >= 0 ? ' skinuto' : ' dodato')+' · br. '+kasaBr(r)+' · '+kasaNum(r.iznos)+' din', { html: kasaNoteDva(kasaNz(n)+(i >= 0 ? ' skinuto' : ' dodato'), r) });   /* v96/v100 */
+  renderKasa(); showNote('🏷 '+n+(i >= 0 ? ' skinuto' : ' dodato')+' · '+kasaNum(r.iznos)+' din', { html: kasaNoteDva(kasaNz(n)+(i >= 0 ? ' skinuto' : ' dodato'), r) });   /* v96/v100 */
 }
 /* 🏷 + : spisak oznaka — dodir = vidi se / skrivena; + Nova; prevuci ulevo = izbriši */
 function kasaOzOpen(){
