@@ -4371,7 +4371,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 105; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 106; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5793,7 +5793,8 @@ function renderSettingsTiles(){
     settingsTile('💾','Rezervna kopija', last ? 'Poslednja: '+lastBackupDisplay() : 'Još nije napravljena','openSettingsSub(\'backup\')')+
     settingsTile('📅','Google kalendar', calTileSub(),'openSettingsSub(\'cal\')')+
     settingsTile('🔑','Gemini API ključ', getApiKey() ? 'Ključ je unet' : 'Ključ nije unet','openSettingsSub(\'apikey\')')+
-    settingsTile('🗑','Korpa', trashTileSub(),'openTrashScreen()'));
+    settingsTile('🗑','Korpa', trashTileSub(),'openTrashScreen()')+
+    settingsTile('⏱','Brzina otvaranja', merenjeTx(merenjaLista()[0]),'openMerenja()'));
 }
 /* v53 — broj dana (upozorenje, bekap, korpa) čuva se SAMO dugmetom „Sačuvaj“ pored polja ili Enter-om, uz obaveštenje gore
    (zajedničko pravilo, prevodilac v99; Zoran 14.10.: tiho čuvanje na svaku cifru zbunjuje). Dugme je bledo dok broj nije nov i
@@ -6439,7 +6440,8 @@ function openHelpScreen(){
     { t:'Brisanje prevlačenjem', c:'U prikazu spiska povuci karticu prstom ulevo: ispod nje se pojavi crveno dugme "Izbriši". Dodir na njega traži potvrdu, pa termin ide u korpu. Dodir bilo gde drugde vraća karticu na mesto.' },
     { t:'Korpa', c:'Obrisan termin i uklonjena hotel kartica (🏨) idu u korpu (Podešavanja → Korpa) i tamo čekaju zadati broj dana (podrazumevano 30; menja se gore u korpi), pa se sami trajno brišu. Uz svaku stavku piše datum i vreme brisanja; za Kasu datum (ili period, npr. 5.–6.12.) samih naplata. 👁 Pogledaj (desno na stavci) otvara sve obrisane podatke samo za čitanje — da proveriš pre vraćanja — i tu je dugme ↩ Vrati. U korpi izabereš stavke, pa "Vrati" ili "Obriši trajno". Korpa ne ulazi u rezervnu kopiju.' },
     { t:'Rezervna kopija', c:'Podaci se čuvaju samo u Chrome-u na ovom telefonu. Podešavanja → Rezervna kopija: "Podeli kopiju" šalje kopiju na Google Drive ili mejlom (ime kopije ima datum i vreme), "Izvezi bekap" preuzima fajl, "Uvezi bekap" vraća termine iz kopije (.json ili .txt), zajedno sa slikama vozila. Crvena traka gore podseća kad je prošlo više dana od poslednje kopije.' },
-    { t:'Dnevnik grešaka', c:'Kad se desi greška, aplikacija je tiho zapiše. Tada u Podešavanjima, ispod broja verzije, sitno crveno piše koliko ih ima — dodir otvara dnevnik. "Kopiraj" stavi ceo dnevnik u međuspremnik, da ga nalepiš u čet; "Obriši dnevnik" ga prazni.' },
+    { t:'Brzina otvaranja', c:'Podešavanja → ⏱ Brzina otvaranja: poslednjih 10 otvaranja aplikacije. „Spremno“ = od dodira ikone do početnog ekrana; „preuzimanje“ = koliko je od toga čekano da fajl aplikacije stigne sa mreže. Služi da se vidi koliko je otvaranje sporo na telefonu.' },
+{ t:'Dnevnik grešaka', c:'Kad se desi greška, aplikacija je tiho zapiše. Tada u Podešavanjima, ispod broja verzije, sitno crveno piše koliko ih ima — dodir otvara dnevnik. "Kopiraj" stavi ceo dnevnik u međuspremnik, da ga nalepiš u čet; "Obriši dnevnik" ga prazni.' },
     { t:'Brojevi u podešavanjima', c:'Broj dana (podsetnik za bekap, korpa) menjaš u polju, pa dodirneš "Sačuvaj" pored njega ili Enter. Gore se pojavi potvrda. Dozvoljen je broj od 1 do 365. Gemini ključ se čuva tek dugmetom "Sačuvaj".' }
   ];
   b.innerHTML = '<div class="modal full">'+
@@ -6547,7 +6549,28 @@ hotelSync();   /* v71: redovi završenih termina trajno u hotel kartici (prvi pu
 loadKasa();   /* v67 */
 trashPurgeExpired();
 render();
+merenjeOtvaranja();   /* v106 */
 Slike.ucitaj().then(ok=>{ if(!ok) return; vozilaPocisti(); if(formDraft && !formDraft.slike.length && formDraft.vozilo){ formDraft.slike = vozSlike(formDraft.vozilo); fhReset(); renderItemForm(); } render(); opisSlikaRun(); });
+/* v106 (Zoran 9.12.): MERENJE OTVARANJA na pravom telefonu — „spremno“ = od dodira ikone do nacrtanog početnog ekrana,
+   „preuzimanje“ = dok nije stigao ceo fajl aplikacije (mreža, ili sačuvana kopija kad mreže nema). Poslednjih 10 u zg:merenja; Podešavanja → ⏱. */
+function merenjeOtvaranja(){
+  try{
+    const n = performance.getEntriesByType('navigation')[0]; if(!n) return;
+    const m = { t: new Date().toISOString(), u: Math.round(performance.now()), p: Math.round(n.responseEnd), on: navigator.onLine !== false };
+    let L = []; try{ L = JSON.parse(localStorage.getItem('zg:merenja')||'[]'); }catch(e){}
+    if(!Array.isArray(L)) L = [];
+    L.unshift(m); localStorage.setItem('zg:merenja', JSON.stringify(L.slice(0, 10)));
+  }catch(e){}
+}
+function merenjaLista(){ try{ const L = JSON.parse(localStorage.getItem('zg:merenja')||'[]'); return Array.isArray(L) ? L : []; }catch(e){ return []; } }
+function sek(ms){ return (ms/1000).toFixed(2).replace('.', ',')+' s'; }
+function merenjeTx(m){ return m ? 'spremno '+sek(m.u)+' · preuzimanje '+sek(m.p)+(m.on ? '' : ' · bez mreže') : 'Još nema merenja'; }
+function openMerenja(){
+  const L = merenjaLista();
+  setSettingsView('Brzina otvaranja', '<div class="field-hint" style="margin:0 2px 12px;">Poslednjih 10 otvaranja aplikacije, najnovije gore. „Spremno“ = od dodira ikone do početnog ekrana; „preuzimanje“ = koliko je od toga čekan fajl aplikacije (mreža).</div>'+
+    (L.length ? L.map(m=>settingsTile('⏱', datVreme(m.t), merenjeTx(m), '')).join('') : '<div class="field-hint">Još nema merenja.</div>'));
+  settingsSubFn = ()=>{ settingsSubFn = null; renderSettingsTiles(); }; pushOverlay(settingsSubFn);
+}
 /* dan se promenio dok je aplikacija bila otvorena ili u pozadini: Danas/Sutra i prošli termini se preračunaju */
 let _renderedDay = todayISO();
 function dayChangeCheck(){
