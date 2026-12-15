@@ -211,6 +211,9 @@
   .field-warn{ font-size:11.5px; color:var(--amber); margin-top:5px; font-weight:600; }
 
   .modal-actions{ display:flex; gap:10px; margin-top:6px; }
+  .modal-actions.ret-col{ flex-direction:column; }  .modal-actions.ret-col > button{ width:100%; flex:none; }   /* v108 */
+  .modal-actions .link-btn{ font-weight:500; background:none; }
+  .link-btn{ background:none; border:0; font:inherit; font-size:16px; color:var(--text); padding:10px; min-height:44px; cursor:pointer; }
   .modal-actions button{ flex:1; padding:13px; border-radius:13px; border:none; font-size:14.5px; font-weight:700; cursor:pointer; }
   .cancel-btn{ background:var(--bg-elevated); color:var(--text); }
   .sum-strip{ display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; box-sizing:border-box; margin:10px 0 2px; padding:10px 14px; border-radius:14px; border:1px solid var(--line); background:var(--bg-elevated); color:var(--text); font:inherit; text-align:left; cursor:pointer; }
@@ -1519,11 +1522,14 @@ function findDoneMatch(ime, tel, exceptId, tab){
 /* v26 ISTORIJA KLIJENTA (servisna knjižica): zapis = završen termin (ne otkazan). Isti klijent: ako oba imaju telefon,
    odlučuje telefon (poslednjih 8 cifara); inače ime i prezime (bilo kojim redom, bez kvačica i ćirilice). */
 function isHistRec(x){ return !!x.zavrseno && !x.otkazano; }
-function sameClient(x, nk, tk){ const xt = telKey(x.telefon); return (tk && xt) ? xt===tk : !!(nk && nameKey(x.ime)===nk); }
-function clientHistory(ime, tel, exceptId, upto){
+/* v108 (Zoran 15.12.): `kl` = oznaka klijenta iz „Novi klijent“ — različit `kl` je drugi klijent i kad je isto ime/telefon;
+   isti (neprazan) `kl` je isti klijent; bez `kl` na obe strane važi staro pravilo (telefon, inače ime). */
+function sameClientOld(x, nk, tk){ const xt = telKey(x.telefon); return (tk && xt) ? xt===tk : !!(nk && nameKey(x.ime)===nk); }
+function sameClient(x, nk, tk, kl){ if((kl||'') !== (x.kl||'')) return false; if(kl) return true; return sameClientOld(x, nk, tk); }
+function clientHistory(ime, tel, exceptId, upto, kl){
   const nk = nameKey(ime), tk = telKey(tel);
-  if(!nk && !tk) return [];
-  return items.filter(x=> isHistRec(x) && x.id!==exceptId && (!upto || x.datum<=upto) && sameClient(x, nk, tk))
+  if(!nk && !tk && !kl) return [];
+  return items.filter(x=> isHistRec(x) && x.id!==exceptId && (!upto || x.datum<=upto) && sameClient(x, nk, tk, kl))
     .sort((a,b)=> b.datum.localeCompare(a.datum) || String(b.vreme||'').localeCompare(String(a.vreme||'')));
 }
 function zamenaRec(n){ const a = n%10, b = n%100; return (a>=2 && a<=4 && !(b>=12 && b<=14)) ? 'zamene' : 'zamena'; }
@@ -1540,24 +1546,26 @@ function findClash(datum, vreme, excludeId){
 }
 /* v33 ISTI KLIJENT VEĆ ZAKAZAN: isti telefon (poslednjih 8 cifara) ili isto ime i prezime (najmanje 2 reči, bilo kojim redom)
    među zakazanim (ne Završeno/Otkazano). orig = termin koji se menja: upozorava se samo ako je ime/telefon promenjen. */
-function findDupClient(ime, tel, excludeId, orig){
+function findDupClient(ime, tel, excludeId, orig, kl){
   let nk = nameKey(ime); if(nk.split(' ').length < 2) nk = '';
   let tk = telKey(tel);
   if(orig){ if(tk && tk===telKey(orig.telefon)) tk = ''; if(nk && nk===nameKey(orig.ime)) nk = ''; }
   if(!nk && !tk) return null;
-  const m = items.filter(x=> x.id!==excludeId && !isDone(x) && ((tk && telKey(x.telefon)===tk) || (nk && nameKey(x.ime)===nk)))
+  const m = items.filter(x=> x.id!==excludeId && !isDone(x) && ((tk && telKey(x.telefon)===tk) || (nk && nameKey(x.ime)===nk && (x.kl||'')===(kl||''))))
     .sort((a,b)=> a.datum.localeCompare(b.datum) || String(a.vreme||'').localeCompare(String(b.vreme||'')));
   if(!m.length) return null;
   return { x: m[0], byTel: !!(tk && telKey(m[0].telefon)===tk) };
 }
 function dupWhen(x){ return dayLabel(x.datum)+(x.vreme ? ' u '+x.vreme : ''); }
 /* jedan prozor za oba upozorenja (isto vreme i isti klijent); vraća false ako nema upozorenja */
-function warnBeforeSave(clash, dup, question, onYes, yesLabel){
+function warnBeforeSave(clash, dup, question, onYes, yesLabel, onNewClient){
   if(!clash && !dup) return false;
+  /* v108 (Zoran 15.12.): isto ime (ne telefon) → pitanje da li je isti klijent; Novi klijent dobija svoj `kl` */
+  if(dup && !dup.byTel && onNewClient) question = 'Da li je ovo isti klijent?'; else onNewClient = null;
   const p = [];
   if(clash) p.push('U '+clash.vreme+' ('+dayLabel(clash.datum)+') je već zakazan: '+(clash.ime||'bez imena')+(clash.auto?', '+clash.auto:'')+'.');
   if(dup) p.push((dup.x.ime||'bez imena')+' ('+(dup.byTel ? 'isti broj telefona' : 'isto ime i prezime')+') već ima termin: '+dupWhen(dup.x)+'.');
-  showClashWarning(p.join(' ')+' '+question, onYes, yesLabel, clash && dup ? 'Upozorenje' : clash ? 'Isto vreme' : 'Već zakazan');
+  showClashWarning(p.join(' ')+' '+question, onYes, yesLabel, clash && dup ? 'Upozorenje' : clash ? 'Isto vreme' : 'Već zakazan', onNewClient);
   return true;
 }
 function apptShort(it){ return (it.ime||'bez imena')+', '+dayLabel(it.datum)+(it.vreme?' u '+it.vreme:''); }
@@ -1969,7 +1977,7 @@ function loadItems(){
 /* ---------- SLIKE VOZILA (v36, Zoran 13.–17.11.; kod po uzoru na Gde sam ostavio v9) ----------
    Slike NE idu u localStorage (~5 MB za ceo domen). Baza 'zgDB', skladište 'vozila' {id: termin.vozilo, data: NIZ slika
    (data:URL, JPEG; prva = profilna), opis, sig}. Slike pripadaju VOZILU, ne terminu: nov termin istog auta (iz Završenog,
-   „Vrati njega“, glasom) nosi isto `vozilo`, pa vidi iste slike; izmena slika važi za to vozilo u svim terminima.
+   „Novi termin za postojećeg klijenta“, glasom) nosi isto `vozilo`, pa vidi iste slike; izmena slika važi za to vozilo u svim terminima.
    Pri pokretanju se sve učitaju u SLIKE/VOPIS (Map), pa prikaz i kopija rade bez čekanja. Vozilo na koje ne pokazuje
    nijedan termin (ni u korpi) briše se pri pokretanju. Neuspeo upis → „NIJE SAČUVANO!“ + dnevnik grešaka. */
 const SLIKE = new Map(), VOPIS = new Map();   /* VOPIS: vozilo → {opis, sig} (AI opis slika za pretragu) */
@@ -3930,7 +3938,7 @@ let formFromHist = false;
 function openNewFromHist(it, datum, vreme){
   if(formCloseFn || !it) return;
   openItemForm(null);
-  formDraft = { datum: datum, vreme: vreme, ime: it.ime||'', auto: it.auto||'', dimenzije: it.dimenzije||'', tablica: it.tablica||'', iznos: it.iznos==null ? '' : String(it.iznos), napomena: it.napomena||'', telefon: it.telefon||'', vozilo: it.vozilo||'', slike: vozSlike(it.vozilo) };
+  formDraft = { datum: datum, vreme: vreme, ime: it.ime||'', auto: it.auto||'', dimenzije: it.dimenzije||'', tablica: it.tablica||'', iznos: it.iznos==null ? '' : String(it.iznos), napomena: it.napomena||'', telefon: it.telefon||'', kl: it.kl||'', vozilo: it.vozilo||'', slike: vozSlike(it.vozilo) };
   formReturnAsked = true; formFromHist = true; cdIdx = 0; hotelPrepDraft(); formDraft.slike = vozSlike(formDraft.vozilo); fhReset(); formStart = draftKey();
   renderItemForm();
 }
@@ -3941,8 +3949,8 @@ let retCloseFn = null, __retRevive = null, __retNew = null, __retCancel = null, 
    Glasom rečen auto („Golf“) bira sam kad odgovara tačno jednom. */
 function clientCars(dm){
   const nk = nameKey(dm.ime), tk = telKey(dm.telefon), seen = new Map();
-  items.filter(x=>isDone(x) && sameClient(x, nk, tk)).sort((a,b)=> b.datum.localeCompare(a.datum) || String(b.vreme||'').localeCompare(String(a.vreme||'')))
-    .forEach(x=>{ const k = x.vozilo ? 'v:'+x.vozilo : 'a:'+compactKey(foldAll(x.auto||'')); if(!seen.has(k)) seen.set(k, x); });
+  items.filter(x=>isDone(x) && (sameClientOld(x, nk, tk) || (dm.kl && x.kl===dm.kl))).sort((a,b)=> b.datum.localeCompare(a.datum) || String(b.vreme||'').localeCompare(String(a.vreme||'')))
+    .forEach(x=>{ const k = (x.kl||'')+'|'+(x.vozilo ? 'v:'+x.vozilo : 'a:'+compactKey(foldAll(x.auto||''))); if(!seen.has(k)) seen.set(k, x); });
   const l = [...seen.values()];
   return l.length ? l : [dm];
 }
@@ -3958,7 +3966,7 @@ function showReturnClient(dm, onRevive, onNew, onCancel, saidAuto){
   b.innerHTML = cars.length > 1 ?
     '<div class="modal" style="border-radius:22px;">'+
     '<h2 class="serif">Klijent već postoji</h2>'+
-    '<p style="font-size:14.5px; color:var(--text); line-height:1.5; margin:0 0 12px;"><b>'+escapeHtml(dm.ime||'')+'</b> ima više auta. Koji vraćaš u novi termin, sa svim podacima?</p>'+
+    '<p style="font-size:14.5px; color:var(--text); line-height:1.5; margin:0 0 12px;"><b>'+escapeHtml(dm.ime||'')+'</b> — u Završenom je više auta. Za koji je novi termin (sa svim podacima)? Ako je ovo drugi čovek: Novi klijent.</p>'+
     '<div class="ret-cars">'+cars.map((x,i)=>{ const sl = x.vozilo && SLIKE.get(x.vozilo);
       return '<button class="ret-car" onclick="runRet(\'rev\','+i+')">'+(sl ? '<img src="'+sl[0]+'">' : '<span class="ret-noimg">🚗</span>')+
         '<span><b>'+escapeHtml(x.auto||'Auto bez naziva')+'</b><span class="hs-sub">'+escapeHtml([x.dimenzije, x.tablica, 'poslednji '+dmyShort(x.datum)].filter(Boolean).join(' · '))+'</span></span></button>'; }).join('')+'</div>'+
@@ -3966,9 +3974,9 @@ function showReturnClient(dm, onRevive, onNew, onCancel, saidAuto){
   : '<div class="modal" style="border-radius:22px;">'+
     '<h2 class="serif">Klijent već postoji</h2>'+
     '<p style="font-size:14.5px; color:var(--text); line-height:1.5; margin:0 0 20px;"><b>'+escapeHtml(dm.ime||'')+'</b> je u '+kod+''+(info?' ('+escapeHtml(info)+')':'')+
-    ', poslednji termin '+escapeHtml(dmyFromISO(dm.datum))+' Vrati njega u novi termin, sa svim podacima?</p>'+
-    '<div class="modal-actions"><button class="cancel-btn" onclick="runRet(\'new\')">Novi klijent</button>'+
-    '<button class="save-btn" onclick="runRet(\'rev\',0)">Vrati njega</button></div></div>';
+    ', poslednji termin '+escapeHtml(dmyFromISO(dm.datum))+' Da li je ovo isti klijent?</p>'+
+    '<div class="modal-actions ret-col"><button class="save-btn" onclick="runRet(\'rev\',0)">Novi termin za postojećeg klijenta</button>'+
+    '<button class="cancel-btn" onclick="runRet(\'new\')">Novi klijent</button></div></div>';
   document.body.appendChild(b);
   b.addEventListener('click',(e)=>{ if(e.target===b) closeOverlay(retCloseFn); });
   retCloseFn = ()=>{ const bb=document.getElementById('retBackdrop'); if(bb) bb.remove(); const c=__retCancel; __retRevive=__retNew=__retCancel=null; retCloseFn=null; if(c) c(); };
@@ -4371,7 +4379,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 107; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 108; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -4545,7 +4553,7 @@ async function handleIncomingText(text){
   const dm = findDoneMatch(r.ime, r.telefon, null, r.tablica);
   if(dm){
     render();
-    showReturnClient(dm, (rec)=>reviveRecognized((rec||dm).id, r), ()=>saveRecognizedChecked(r), ()=>{ restoreManualInput(text); }, { auto: r.auto, tablica: r.tablica });
+    showReturnClient(dm, (rec)=>reviveRecognized((rec||dm).id, r), ()=>{ r.kl = uid('k'); saveRecognizedChecked(r); }, ()=>{ restoreManualInput(text); }, { auto: r.auto, tablica: r.tablica });
     return;
   }
   saveRecognizedChecked(r);
@@ -4623,8 +4631,8 @@ function runChg(id){
   setTimeout(()=>{ const i = afterBackQ.indexOf(fn); if(i!==-1){ afterBackQ.splice(i,1); fn(); } }, 400);
 }
 function saveRecognizedChecked(r){
-  const c = findClash(r.datum, r.vreme, null), dp = findDupClient(r.ime, r.telefon, null);
-  if(c || dp){ render(); warnBeforeSave(c, dp, 'Dodati ipak, ili je ovo greška?', ()=>{ saveRecognized(r); }); return; }
+  const c = findClash(r.datum, r.vreme, null), dp = findDupClient(r.ime, r.telefon, null, null, r.kl);
+  if(c || dp){ render(); warnBeforeSave(c, dp, 'Dodati ipak, ili je ovo greška?', ()=>{ saveRecognized(r); }, null, ()=>{ r.kl = uid('k'); saveRecognized(r); }); return; }
   saveRecognized(r);
 }
 /* stari klijent iz glasovnog unosa: njegov termin se vraća sa novim danom i vremenom; rečeno (auto, iznos…) zamenjuje staro */
@@ -4647,7 +4655,7 @@ function reviveRecognized(id, r){
 }
 function saveRecognized(r){
   const id = uid('t');
-  items.push({ id, datum:r.datum, vreme:r.vreme, ime:r.ime, auto:r.auto, dimenzije:r.dimenzije, tablica:r.tablica||'', iznos:r.iznos, napomena:r.napomena, telefon:r.telefon, napravljeno:new Date().toISOString(), zavrseno:null });
+  items.push(Object.assign({ id, datum:r.datum, vreme:r.vreme, ime:r.ime, auto:r.auto, dimenzije:r.dimenzije, tablica:r.tablica||'', iznos:r.iznos, napomena:r.napomena, telefon:r.telefon, napravljeno:new Date().toISOString(), zavrseno:null }, r.kl ? { kl: r.kl } : {}));
   if(!persistItems()){ items = items.filter(x=>x.id!==id); render(); return; }
   if(pastOnly && pastCloseFn) closeOverlay(pastCloseFn);
   render();
@@ -5388,7 +5396,7 @@ function formDupClient(d){
   d = d || formDraft;
   const o = formEditId ? getItem(formEditId) : null;
   if(o && isDone(o) && !formRevive) return null;   /* v39: izmena zapisa iz Završenog/Otkazanog ne upozorava (v33: „Završeno ne upozorava“) */
-  return findDupClient(d.ime, d.telefon, formEditId, (o && !isDone(o)) ? o : null);
+  return findDupClient(d.ime, d.telefon, formEditId, (o && !isDone(o)) ? o : null, formDraft && formDraft.kl);
 }
 function refreshFormWarnings(){
   const box = document.getElementById('formWarn'); if(box) box.innerHTML = formWarningsHtml();
@@ -5491,7 +5499,7 @@ function renderItemForm(){
 /* v27 (Zoran 3.11.): red na vrhu obrasca uvek kad klijent ima bar jednu završenu zamenu — na zakazanom „Ranije: N“,
    na samom zapisu „Istorija: N“ (računa i njega); dodir = istorija klijenta */
 function formIsRec(){ const it = formEditId && getItem(formEditId); return !!(it && isHistRec(it)); }
-function formHistList(){ return formDraft ? clientHistory(formDraft.ime, formDraft.telefon, formIsRec() ? null : formEditId, '') : []; }
+function formHistList(){ return formDraft ? clientHistory(formDraft.ime, formDraft.telefon, formIsRec() ? null : formEditId, '', formDraft.kl) : []; }
 function formHistHtml(){
   if(histStack.length) return '';   /* v28: iz istorije se ne ulazi dublje */
   const l = formHistList(); if(!l.length) return '';
@@ -5605,16 +5613,17 @@ function saveItemForm(keepOpen, note){
     auto: String(formDraft.auto||'').trim(), dimenzije: (formEditId && getItem(formEditId) && formDraft.dimenzije===getItem(formEditId).dimenzije) ? formDraft.dimenzije : normDim(formDraft.dimenzije), iznos: normIznos(formDraft.iznos),
     napomena: String(formDraft.napomena||'').trim(), telefon: normTel(formDraft.telefon), tablica: normTab(formDraft.tablica)
   };
+  if(formDraft.kl) d.kl = formDraft.kl;
   { const hc = hotelOf(formDraft); if(hc && hotelNaplata(hc, d) && formDraft.hotelIznos != null && String(formDraft.hotelIznos).trim()!=='') d.hotelIznos = normIznos(formDraft.hotelIznos); }
   if(!d.datum || !d.vreme){ showBanner('Datum ili vreme nisu ispravni — proveri ih.'); return; }
   if(checkReturnClientInForm(true)) return;
   if(formRevive){ d.zavrseno = null; d.otkazano = null; }
-  /* v26: „Vrati njega“ iz obrasca: zapis istorije ostaje, čuva se kao nov termin */
+  /* v26: „Novi termin za postojećeg klijenta“ iz obrasca: zapis istorije ostaje, čuva se kao nov termin */
   const editId = (formRevive && formEditId && getItem(formEditId) && isHistRec(getItem(formEditId))) ? null : formEditId;
-  if(warnBeforeSave(findClash(d.datum, d.vreme, editId), formDupClient(d), 'Da li ipak želiš da sačuvaš i ovaj termin?', ()=>{ doSaveItem(editId, d, keepOpen, note); }, 'Ipak sačuvaj')) return;
+  if(warnBeforeSave(findClash(d.datum, d.vreme, editId), formDupClient(d), 'Da li ipak želiš da sačuvaš i ovaj termin?', ()=>{ doSaveItem(editId, d, keepOpen, note); }, 'Ipak sačuvaj', ()=>{ if(formDraft) formDraft.kl = uid('k'); d.kl = formDraft ? formDraft.kl : uid('k'); doSaveItem(editId, d, keepOpen, note); })) return;
   doSaveItem(editId, d, keepOpen, note);
 }
-/* nov termin u obrascu: posle imena (i pri čuvanju) proveri Završeno; „Vrati njega“ upiše njegove podatke, bira se samo dan i vreme */
+/* nov termin u obrascu: posle imena (i pri čuvanju) proveri Završeno; „Novi termin za postojećeg klijenta“ upiše njegove podatke, bira se samo dan i vreme */
 function checkReturnClientInForm(fromSave){
   if(formEditId || !formDraft || formReturnAsked) return false;
   let dm = findDoneMatch(formDraft.ime, formDraft.telefon);
@@ -5633,7 +5642,7 @@ function checkReturnClientInForm(fromSave){
     cdIdx = 0; fhPush();
     renderItemForm();
     showNote('Upisani su podaci klijenta '+(dm.ime||'')+' — proveri i sačuvaj.', { ms: 6000 });
-  }, ()=>{ if(fromSave) saveItemForm(); });
+  }, ()=>{ if(!formDraft) return; formDraft.kl = uid('k'); renderItemForm(); if(fromSave) saveItemForm(); });
   return true;
 }
 function doSaveItem(editId, d, keepOpen, note){
@@ -6412,7 +6421,7 @@ function openHelpScreen(){
     { t:'Izmena glasom', c:'Isto polje menja postojeći termin kad kažeš šta se menja: \"Petra Petrovića pomeri na 12\", \"Golf 7 prebaci sa sutra na četvrtak u 9\", \"Marko dolazi u 11 umesto u 10\", \"Petru promeni cenu na 5000\". Menja se samo rečeno, termin se odmah čuva (i u Google kalendaru), a gore piše šta je bilo i šta je sada. Ako odgovara više termina, izabereš koji; ako nijedan, tekst ostaje u polju.' },
     { t:'Otkazano', c:'Termin se otkazuje glasom (\"otkaži Petra\", \"Petar je otkazao\") ili dugim pritiskom na karticu → Otkaži termin. Otkazan termin ide u Otkazano sa svim podacima i briše se iz Google kalendara. U Završenom traka gore pokazuje zbir upisanih cena (termini bez cene se samo prebroje); dodir na nju bira Sve, godinu ili mesec, a spisak pokazuje samo taj period. U Otkazanom: prevuci udesno → Vrati (termin kome je prošlo vreme otvara kalendar za nov dan i vreme), ili drži prst za označavanje (Vrati u zakazane / Obriši). Kad klijent ponovo pozove, izdiktiraj nov termin: aplikacija ponudi da vrati njega sa svim podacima.' },
     { t:'Ispravka', c:'Dodir na karticu otvara termin preko celog ekrana. Natpis je u samom polju; polja koja nisu uneta imaju crven okvir. Dole su Slikaj · Galerija · Obriši (termin ide u korpu) · Otkaži · Sačuvaj; Sačuvaj je bled dok ništa nije promenjeno. Dug pritisak (drži prst) na kartici otvara brzi meni: Izmeni ili Obriši.' },
-    { t:'Slike vozila', c:'U terminu gore je slika auta. Slikaj otvara kameru (više slika zaredom, pa Gotovo), Galerija bira više slika odjednom. Prevuci prstom za sledeću sliku — slike idu u krug (posle poslednje opet prva); u pregledu 📍 Strelica: dodirni mesto na slici (vrh strelice), prevuci kružić da je okreneš, Sačuvaj — strelica se čuva odmah, pripada toj slici i vidi se i na umanjenoj slici (Ukloni strelicu je briše); dodir na sliku otvara pregled preko celog ekrana (dva prsta uvećavaju, 🗑 briše, „★ Postavi kao profilnu“ bira sliku koja je prva). U pregledu gore, pored broja slika, je polje za naziv slike: dodirni i upiši (npr. „Oštećenje — zadnji branik“), Enter ili listanje čuva odmah; naziv se vidi na slici u terminu i u hotel kartici. Slike pripadaju autu, ne terminu: novi termin istog auta (iz Završenog ili „Vrati njega“) ima iste slike, pa oštećenja dodaješ ili brišeš kad se stanje promeni. Na početnom ekranu slika se ne vidi. Slike idu i u rezervnu kopiju.' },
+    { t:'Slike vozila', c:'U terminu gore je slika auta. Slikaj otvara kameru (više slika zaredom, pa Gotovo), Galerija bira više slika odjednom. Prevuci prstom za sledeću sliku — slike idu u krug (posle poslednje opet prva); u pregledu 📍 Strelica: dodirni mesto na slici (vrh strelice), prevuci kružić da je okreneš, Sačuvaj — strelica se čuva odmah, pripada toj slici i vidi se i na umanjenoj slici (Ukloni strelicu je briše); dodir na sliku otvara pregled preko celog ekrana (dva prsta uvećavaju, 🗑 briše, „★ Postavi kao profilnu“ bira sliku koja je prva). U pregledu gore, pored broja slika, je polje za naziv slike: dodirni i upiši (npr. „Oštećenje — zadnji branik“), Enter ili listanje čuva odmah; naziv se vidi na slici u terminu i u hotel kartici. Slike pripadaju autu, ne terminu: novi termin istog auta (iz Završenog ili „Novi termin za postojećeg klijenta“) ima iste slike, pa oštećenja dodaješ ili brišeš kad se stanje promeni. Na početnom ekranu slika se ne vidi. Slike idu i u rezervnu kopiju.' },
     { t:'Registracija', c:'Polje Registracija je u redu sa prečnikom; tastatura se otvara sa velikim slovima. Može i glasom („…Golf 7, NS 123 AB“), a po izgovorenoj registraciji aplikacija prepoznaje i stari auto iz Završenog. Kad dodaš slike, a polje je prazno, AI pročita tablicu sa slike i upiše je — proveri je, može da se ispravi. Pretraga nalazi auto po registraciji bez obzira na razmake i crtice („ns123ab“ = „NS 123-AB“) i po onome što je AI video na slikama (boja, felne, oštećenja).' },
     { t:'Napomena', c:'Napomena je poslednje polje i zauzima ostatak ekrana. Dodir na nju otvara je preko celog ekrana, kao beležnicu: gore ‹ ↶ ↷ Sačuvaj. Sačuvaj ili korak nazad čuvaju SAMO napomenu i vraćaju termin; ako si promenio i nešto drugo, dole Sačuvaj ostaje upaljeno dok i to ne sačuvaš (nov termin čuva napomenu kad ga sačuvaš).' },
     { t:'Zauzeti sati', c:'U panelu „U koliko sati?“ sat u kome tog dana već ima zakazan termin je obojen i ima mali broj termina u uglu. Kad izabereš sat, ispod minuta piše ime klijenta koji je u to vreme, a ispod je spisak svih termina tog sata. Zauzeto može i dalje da se izabere (dva auta u isto vreme).' },
@@ -6430,8 +6439,8 @@ function openHelpScreen(){
     { t:'Već zakazan', c:'Ako isti broj telefona ili isto ime i prezime već ima zakazan termin, u obrascu piše crveno ko je to i kada, a pri čuvanju aplikacija pita da li ipak čuvaš. Samo ime (bez prezimena) i klijenti iz Završenog ne izazivaju upozorenje.' },
     { t:'Dodaj', c:'Dodir na Dodaj odmah otvara kalendar; posle datuma izađe panel "U koliko sati?" (sat, pa minuti :00/:15/:30/:45), a dodir na minut otvara tastaturu za ime. Za tačno vreme dodirni ⌨️ u panelu i ukucaj cifre (1035 = 10:35, 24 sata), pa Upiši. Dugme "Dodaj" gore otvara prazan obrazac za ručni unos: datum, vreme, ime i prezime (obavezno), auto, prečnik (ukucaš 16 → R16), iznos, napomena i telefon. Pored telefona: 📞 otvara Telefon (Nedavni → drži prst na broju → Kopiraj → nazad), 📋 upisuje kopirani broj. Strelica na tastaturi prelazi na sledeće polje; posle telefona stane na "Sačuvaj" (uokvireno), a dodir na njega čuva termin.' },
     { t:'Zakazano i Završeno', c:'Na početnom ekranu su zakazani termini po danima, unutar dana po vremenu; uz svaki dan piše broj termina i ukupan iznos. Povuci karticu udesno: pojavi se zeleno "Završeno", dodir na njega prebacuje termin u Završeno. Termin kome je prošao dan, a nije završen, ostaje gore sa crvenim naslovom "Prošlo". Kvadrat "Završeno" otvara završene termine (najnoviji gore); ponovni dodir ili korak nazad vraća zakazane.' },
-    { t:'Novi termin iz Završenog', c:'Završene kartice imaju zelenu kutiju sa vremenom i zelenu ivicu, otkazane crveno-braon sa precrtanim vremenom (tako ih razlikuješ i u pretrazi). Isti klijent dolazi ponovo ili ima još jedan auto: u Završenom prevuci njegovu karticu udesno → "Novi termin". Izabereš dan, pa sat i minute (prošlo vreme se ne prihvata) i otvori se nov termin sa svim njegovim podacima: promeni šta treba (na primer drugi auto) i dodirni Sačuvaj — tek tada je upisan i vidiš ga u zakazanima; Otkaži ne upisuje ništa. Završena kartica uvek ostaje u Završenom, i kad je nov termin istog dana. Drži prst na kartici: uključi se označavanje (dodirom dodaješ ili skidaš kartice, "Označi sve" gore). Dole: "Novi termin" (kad je označena jedna kartica), "Vrati u zakazane" (ako je termin greškom završen: kartica se vraća u zakazane sa svojim danom i vremenom) ili "Obriši" (ide u korpu); ✕ ili korak nazad prekida. Kad unosiš nov termin, a isti klijent (ime ili telefon) postoji u Završenom, aplikacija pita: "Vrati njega" upiše sve njegove podatke, "Novi klijent" pravi nov termin. Stari završeni termin pri tome ostaje u istoriji klijenta.' },
-    { t:'Istorija klijenta', c:'Svaki završen termin je zapis u istoriji klijenta, kao servisna knjižica. Kad klijent ima bar jednu završenu zamenu, na vrhu svakog njegovog termina piše "Ranije: …" (na samom završenom terminu "Istorija: …") sa poslednjom zamenom; dodir otvara sve njegove zamene (datum, auto, prečnik, napomena, iznos, ukupno); broj zamena piše u naslovu, pored imena. Dodir na zamenu otvara je za izmenu ili dopisivanje; korak nazad vraća u termin. Isti klijent se prepoznaje po telefonu, a bez telefona po imenu i prezimenu. Brisanje zapisa iz istorije traži potvrdu; obrisano je u korpi koliko dana je podešeno.' },
+    { t:'Novi termin iz Završenog', c:'Završene kartice imaju zelenu kutiju sa vremenom i zelenu ivicu, otkazane crveno-braon sa precrtanim vremenom (tako ih razlikuješ i u pretrazi). Isti klijent dolazi ponovo ili ima još jedan auto: u Završenom prevuci njegovu karticu udesno → "Novi termin". Izabereš dan, pa sat i minute (prošlo vreme se ne prihvata) i otvori se nov termin sa svim njegovim podacima: promeni šta treba (na primer drugi auto) i dodirni Sačuvaj — tek tada je upisan i vidiš ga u zakazanima; Otkaži ne upisuje ništa. Završena kartica uvek ostaje u Završenom, i kad je nov termin istog dana. Drži prst na kartici: uključi se označavanje (dodirom dodaješ ili skidaš kartice, "Označi sve" gore). Dole: "Novi termin" (kad je označena jedna kartica), "Vrati u zakazane" (ako je termin greškom završen: kartica se vraća u zakazane sa svojim danom i vremenom) ili "Obriši" (ide u korpu); ✕ ili korak nazad prekida. Kad unosiš nov termin, a isti klijent (ime ili telefon) postoji u Završenom, aplikacija pita da li je to isti klijent: "Novi termin za postojećeg klijenta" upiše sve njegove podatke i nastavlja njegovu istoriju; "Novi klijent" (drugi čovek istog imena) pravi nov termin bez tuđe istorije — od tada ih aplikacija razlikuje i kad imaju isto ime. Isto pita i "Već zakazan" kad među zakazanim postoji neko istog imena: "Isti klijent — sačuvaj" ili "Novi klijent — sačuvaj". Stari završeni termin pri tome ostaje u istoriji klijenta.' },
+    { t:'Istorija klijenta', c:'Svaki završen termin je zapis u istoriji klijenta, kao servisna knjižica. Kad klijent ima bar jednu završenu zamenu, na vrhu svakog njegovog termina piše "Ranije: …" (na samom završenom terminu "Istorija: …") sa poslednjom zamenom; dodir otvara sve njegove zamene (datum, auto, prečnik, napomena, iznos, ukupno); broj zamena piše u naslovu, pored imena. Dodir na zamenu otvara je za izmenu ili dopisivanje; korak nazad vraća u termin. Isti klijent se prepoznaje po telefonu, a bez telefona po imenu i prezimenu — osim kad je pri unosu izabrano "Novi klijent": taj klijent ima svoju istoriju i kad se isto zove. Brisanje zapisa iz istorije traži potvrdu; obrisano je u korpi koliko dana je podešeno.' },
     { t:'Pretraga i prikaz', c:'"Pretraži" traži po imenu, autu, prečniku, napomeni, telefonu i iznosu, uvek i u zakazanim i u završenim (prvo zakazani), bez obzira na kvačice i druge oznake nad slovima (č, ë, é...), velika slova, ćirilicu ili latinicu i znakove između (crtica, tačka, razmak: „c4“ nalazi i „C-4“). Telefon se nalazi u oba oblika: 0606789828 i +381606789828 su isti broj. Pretraga traži i klijente iz hotela (odeljak Hotel na dnu; dodir otvara njihovu karticu); pretraga u samom hotelu radi isto. Ikonica ▦/☰ menja prikaz između liste i mreže. Kartice su iste visine (4 na ekranu): gore ime i iznos, ispod vreme, pa u nizu auto · prečnik · telefon (dodir na broj zove), a napomena uvek u novom redu i dobija ostatak mesta. Crven kvadrat vremena = još neko ima isto vreme.' },
     { t:'Sortiranje', c:'Dugme ⇅ gore (pored prikaza i podešavanja) otvara „Sortiraj“: "Datum i vreme" ređa termine po danu, pa po vremenu. "Ručno (ručke)" prikaže ručku (⠿) desno na svakoj kartici: drži je i prevuci karticu na novo mesto, u okviru istog dana. Ručni redosled se pamti.' },
     { t:'Datumi', c:'Svako polje za datum (termin, hotel kartica, finansije) piše dan.mesec.godina. (npr. 18.11.2026.). Dodir na polje otvara kalendar telefona — on sam izgleda po jeziku telefona/Chrome-a.' },
@@ -6524,23 +6533,28 @@ function showExitConfirm(){
 /* ---------- UPOZORENJE: ISTO VREME (Apotekin prozor za duplikat) ---------- */
 let __dupYes = null;
 let dupCloseFn = null;
-function showClashWarning(msg, onYes, yesLabel, title){
-  __dupYes = onYes;
+let __dupNew = null;
+function showClashWarning(msg, onYes, yesLabel, title, onNew){
+  __dupYes = onYes; __dupNew = onNew || null;
   const b = document.createElement('div'); b.className='modal-backdrop'; b.id='dupBackdrop';
   b.innerHTML = '<div class="modal" style="border-radius:22px;">'+
     '<h2 class="serif">'+escapeHtml(title||'Isto vreme')+'</h2>'+
     '<p style="font-size:14.5px; color:var(--text); line-height:1.5; margin:0 0 20px;">'+escapeHtml(msg)+'</p>'+
-    '<div class="modal-actions"><button class="cancel-btn" onclick="closeDuplicateWarning()">Otkaži</button>'+
-    '<button class="save-btn" onclick="runDupYes()">'+(yesLabel||'Ipak dodaj')+'</button></div></div>';
+    (onNew ? '<div class="modal-actions ret-col"><button class="save-btn" onclick="runDupYes()">Isti klijent — sačuvaj</button>'+
+      '<button class="cancel-btn" onclick="runDupNew()">Novi klijent — sačuvaj</button>'+
+      '<button class="link-btn" onclick="closeDuplicateWarning()">Otkaži</button></div></div>'
+    : '<div class="modal-actions"><button class="cancel-btn" onclick="closeDuplicateWarning()">Otkaži</button>'+
+    '<button class="save-btn" onclick="runDupYes()">'+(yesLabel||'Ipak dodaj')+'</button></div></div>');
   document.body.appendChild(b);
   b.addEventListener('click',(e)=>{ if(e.target===b) closeDuplicateWarning(); });
-  dupCloseFn = ()=>{ const bb=document.getElementById('dupBackdrop'); if(bb) bb.remove(); __dupYes=null; dupCloseFn=null; };
+  dupCloseFn = ()=>{ const bb=document.getElementById('dupBackdrop'); if(bb) bb.remove(); __dupYes=null; __dupNew=null; dupCloseFn=null; };
   pushOverlay(dupCloseFn);
 }
 function closeDuplicateWarning(){
   if(dupCloseFn){ closeOverlay(dupCloseFn); dupCloseFn = null; }
 }
 function runDupYes(){ const fn=__dupYes; closeDuplicateWarning(); if(fn) fn(); }
+function runDupNew(){ const fn=__dupNew; closeDuplicateWarning(); if(fn) fn(); }
 
 loadSettings();
 applyTheme(getTheme());
