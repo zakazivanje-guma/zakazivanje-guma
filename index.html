@@ -1551,7 +1551,7 @@ function findDupClient(ime, tel, excludeId, orig, kl){
   let tk = telKey(tel);
   if(orig){ if(tk && tk===telKey(orig.telefon)) tk = ''; if(nk && nk===nameKey(orig.ime)) nk = ''; }
   if(!nk && !tk) return null;
-  const m = items.filter(x=> x.id!==excludeId && !isDone(x) && ((tk && telKey(x.telefon)===tk) || (nk && nameKey(x.ime)===nk && (x.kl||'')===(kl||''))))
+  const m = items.filter(x=> x.id!==excludeId && !isDone(x) && ((tk && telKey(x.telefon)===tk) || (nk && nameKey(x.ime)===nk)))
     .sort((a,b)=> a.datum.localeCompare(b.datum) || String(a.vreme||'').localeCompare(String(b.vreme||'')));
   if(!m.length) return null;
   return { x: m[0], byTel: !!(tk && telKey(m[0].telefon)===tk) };
@@ -4379,7 +4379,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 108; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 109; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -4632,7 +4632,7 @@ function runChg(id){
 }
 function saveRecognizedChecked(r){
   const c = findClash(r.datum, r.vreme, null), dp = findDupClient(r.ime, r.telefon, null, null, r.kl);
-  if(c || dp){ render(); warnBeforeSave(c, dp, 'Dodati ipak, ili je ovo greška?', ()=>{ saveRecognized(r); }, null, ()=>{ r.kl = uid('k'); saveRecognized(r); }); return; }
+  if(c || dp){ render(); warnBeforeSave(c, dp, 'Dodati ipak, ili je ovo greška?', ()=>{ if(dp && dp.x.kl && !r.kl) r.kl = dp.x.kl; saveRecognized(r); }, null, ()=>{ r.kl = uid('k'); saveRecognized(r); }); return; }
   saveRecognized(r);
 }
 /* stari klijent iz glasovnog unosa: njegov termin se vraća sa novim danom i vremenom; rečeno (auto, iznos…) zamenjuje staro */
@@ -5620,7 +5620,8 @@ function saveItemForm(keepOpen, note){
   if(formRevive){ d.zavrseno = null; d.otkazano = null; }
   /* v26: „Novi termin za postojećeg klijenta“ iz obrasca: zapis istorije ostaje, čuva se kao nov termin */
   const editId = (formRevive && formEditId && getItem(formEditId) && isHistRec(getItem(formEditId))) ? null : formEditId;
-  if(warnBeforeSave(findClash(d.datum, d.vreme, editId), formDupClient(d), 'Da li ipak želiš da sačuvaš i ovaj termin?', ()=>{ doSaveItem(editId, d, keepOpen, note); }, 'Ipak sačuvaj', ()=>{ if(formDraft) formDraft.kl = uid('k'); d.kl = formDraft ? formDraft.kl : uid('k'); doSaveItem(editId, d, keepOpen, note); })) return;
+  const dpF = formDupClient(d);   /* v109: „Isti klijent“ preuzima oznaku klijenta (`kl`) onoga ko već ima termin */
+  if(warnBeforeSave(findClash(d.datum, d.vreme, editId), dpF, 'Da li ipak želiš da sačuvaš i ovaj termin?', ()=>{ if(dpF && dpF.x.kl && !d.kl){ d.kl = dpF.x.kl; if(formDraft) formDraft.kl = d.kl; } doSaveItem(editId, d, keepOpen, note); }, 'Ipak sačuvaj', ()=>{ if(formDraft) formDraft.kl = uid('k'); d.kl = formDraft ? formDraft.kl : uid('k'); doSaveItem(editId, d, keepOpen, note); })) return;
   doSaveItem(editId, d, keepOpen, note);
 }
 /* nov termin u obrascu: posle imena (i pri čuvanju) proveri Završeno; „Novi termin za postojećeg klijenta“ upiše njegove podatke, bira se samo dan i vreme */
