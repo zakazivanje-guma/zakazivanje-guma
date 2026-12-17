@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Zakazivanje</string>
+    <string name="title_activity_main">Zakazivanje</string>
+    <string name="package_name">tiretime.zakazivanje</string>
+    <string name="custom_url_scheme">tiretime.zakazivanje</string>
+    <string name="precica_kasa">Kasa</string>
+</resources>

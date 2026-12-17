@@ -1,0 +1,9 @@
+{
+  "appId": "tiretime.zakazivanje",
+  "appName": "Zakazivanje",
+  "webDir": "www",
+  "server": {
+    "url": "https://zakazivanje-guma.github.io/zakazivanje-guma/",
+    "androidScheme": "https"
+  }
+}
