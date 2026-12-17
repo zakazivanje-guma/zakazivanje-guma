@@ -40,6 +40,8 @@ jobs:
         run: |
           if [ -n "$KS" ] && [ -n "$KP" ]; then
             echo "$KS" | base64 -d > $RUNNER_TEMP/zg.jks
+            echo "Provera tajni (bez vrednosti): base64 ${#KS} znakova, kljuc $(stat -c%s $RUNNER_TEMP/zg.jks) bajtova, sha256 $(sha256sum $RUNNER_TEMP/zg.jks | cut -c1-16), lozinka ${#KP} znakova" | tee "$GITHUB_WORKSPACE/tajne.txt"
+            keytool -list -keystore $RUNNER_TEMP/zg.jks -storepass "$KP" 2>&1 | grep -iE "alias|entry|error|exception|keystore" | tee -a "$GITHUB_WORKSPACE/tajne.txt" || true
             echo "ZG_KEYSTORE=$RUNNER_TEMP/zg.jks" >> $GITHUB_ENV
             echo "ZG_KEY_PASS=$KP" >> $GITHUB_ENV
             echo "POTPIS=pravi" >> $GITHUB_ENV
@@ -65,6 +67,7 @@ jobs:
         working-directory: .
         run: |
           mkdir -p /tmp/d; cp "$GITHUB_WORKSPACE/gradle.log" /tmp/d/gradle.log 2>/dev/null || echo "nema gradle.log" > /tmp/d/gradle.log
+          cp "$GITHUB_WORKSPACE/tajne.txt" /tmp/d/ 2>/dev/null || true
           cd /tmp/d && git init -q -b dnevnik && git add -A
           git -c user.name=ci -c user.email=ci@local commit -qm "dnevnik ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dnevnik
