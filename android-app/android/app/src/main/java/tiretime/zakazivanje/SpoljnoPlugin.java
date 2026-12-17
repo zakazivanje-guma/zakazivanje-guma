@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import androidx.browser.customtabs.CustomTabsIntent;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -35,6 +36,27 @@ public class SpoljnoPlugin extends Plugin {
             /* nema aplikacije (telefon bez Google Telefona) → ništa, kao u Chrome-u */
         }
         return true;
+    }
+
+    /* v116 (uzor Arhiva v416): stranica (Google AI Studio) u Custom Tab-u — sa prijavom iz Chrome-a; ✕ ili Nazad vraća
+       pravo u aplikaciju. Bez pregledača sa Custom Tabs → obično otvaranje (ACTION_VIEW). */
+    @PluginMethod
+    public void otvori(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!url.startsWith("https://")) { call.reject("url"); return; }
+        try {
+            new CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(getActivity(), Uri.parse(url));
+            call.resolve();
+            return;
+        } catch (Exception e) { /* obično otvaranje */ }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("nema pregledaca");
+        }
     }
 
     @PluginMethod
