@@ -82,4 +82,7 @@ public class PrecicaPlugin extends Plugin {
             call.reject("DOZVOLE: " + e.getMessage());
         }
     }
+
+    /* v111: MainActivity javlja da je korisnik sam otišao iz aplikacije (stranica: brzi ulaz u Kasu se zatvara) */
+    void korisnikOtisao() { notifyListeners("otisao", new JSObject()); }
 }
