@@ -74,14 +74,14 @@
   .err-row .err-meta{ font-size:12.5px; font-weight:600; color:var(--text-dim); }
   .err-row .err-msg{ font-size:15px; color:var(--text); margin-top:3px; line-height:1.35; overflow-wrap:anywhere; }
   .set-title{ margin:0; padding:0; flex:1; min-width:0; font-size:20px; font-weight:600; color:var(--green-deep); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .set-body{ padding:16px 14px; max-width:560px; margin:0 auto; box-sizing:border-box; }
-  .set-tile{ display:flex; align-items:center; gap:14px; width:100%; padding:18px 16px; margin:0 0 12px; background:var(--bg-card); border:1px solid var(--line); border-radius:16px; cursor:pointer; text-align:left; font-family:inherit; color:var(--text); box-sizing:border-box; }
+  .set-body{ padding:12px 12px; max-width:560px; margin:0 auto; box-sizing:border-box; }   /* v117 (Zoran 17.12.): manje pločice */
+  .set-tile{ display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; margin:0 0 8px; background:var(--bg-card); border:1px solid var(--line); border-radius:16px; cursor:pointer; text-align:left; font-family:inherit; color:var(--text); box-sizing:border-box; }
   .set-tile:active{ background:var(--bg-elevated); }
-  .set-tile .tile-icon{ font-size:26px; flex:none; width:36px; text-align:center; line-height:1; }
+  .set-tile .tile-icon{ font-size:22px; flex:none; width:30px; text-align:center; line-height:1; }
   .set-tile .tile-text{ flex:1; min-width:0; }
-  .set-tile .tile-title{ display:block; font-size:16px; font-weight:700; color:var(--text); }
-  .set-tile .tile-sub{ display:block; font-size:12px; color:var(--text-dim); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .set-tile .tile-chev{ color:var(--text-dim); font-size:22px; flex:none; line-height:1; }
+  .set-tile .tile-title{ display:block; font-size:15.5px; font-weight:700; color:var(--text); }
+  .set-tile .tile-sub{ display:block; font-size:12.5px; color:var(--text-dim); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .set-tile .tile-chev{ color:var(--text-dim); font-size:20px; flex:none; line-height:1; }
 
   /* ---- Lista tema ---- */
   .theme-opt{ display:flex; align-items:center; gap:14px; width:100%; padding:12px; margin:0 0 10px; background:var(--bg-card); border:1.5px solid var(--line); border-radius:16px; cursor:pointer; text-align:left; font-family:inherit; color:var(--text); box-sizing:border-box; }
@@ -3589,7 +3589,7 @@ document.addEventListener('pointercancel', _notePtrUp, true);
 function showNote(msg, opt){
   opt = opt || {};
   if(!opt.warn && typeof saveFailActive==='function' && saveFailActive()) return;   /* v54: ne prekrivati „NIJE SAČUVANO!“ */
-  _note = { text: String(msg), warn: !!opt.warn, red: !!opt.red, html: opt.html || '' };   /* v100: html = već escapovan (kasa: pločice oznaka) */
+  _note = { text: String(msg), warn: !!opt.warn, red: !!opt.red, html: opt.html || '', onTap: opt.onTap || null, ic: opt.ic || '' };   /* v117: onTap (dodir radi, ne samo zatvara), ic = svoja ikonica */   /* v100: html = već escapovan (kasa: pločice oznaka) */
   clearTimeout(_noteTimer); _noteWait = false;
   _noteTimer = setTimeout(noteTimeUp, opt.ms || (opt.warn ? 6000 : 4000));
   renderNote();
@@ -3608,13 +3608,13 @@ function renderNote(){
   if(_note){
     const bar = document.createElement('div');
     bar.className = 'note-bar' + (_note.warn ? ' warn' : '') + (_note.red ? ' red' : '');
-    bar.innerHTML = '<span class="note-ic">' + (_note.warn
+    bar.innerHTML = '<span class="note-ic">' + (_note.ic ? _note.ic : _note.warn
       ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="6.5" x2="12" y2="13.5"></line><line x1="12" y1="17.5" x2="12.01" y2="17.5"></line></svg>'
       : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>')
       + '</span><span class="note-tx"></span>';
     const tx = bar.querySelector('.note-tx'); if(_note.html){ tx.innerHTML = _note.html; tx.classList.add('dva'); } else tx.textContent = _note.text;
     bar.addEventListener('mousedown', e=>e.preventDefault());   /* v96: fokus (tastatura) ostaje gde je bio */
-    bar.addEventListener('click', e=>{ e.stopPropagation(); if(bar._swiped) return; hideNote(); });   /* v96: dodir zatvara, ne prolazi ispod */
+    bar.addEventListener('click', e=>{ e.stopPropagation(); if(bar._swiped) return; const f = _note && _note.onTap; hideNote(); if(f) f(); });   /* v96: dodir zatvara, ne prolazi ispod */
     /* MODUL obavestenja v3 (Troškovi v49; Zoran 7.12.): gurnuto nagore — prati prst i odlazi; malo pomeranje ili nadole — vraća se */
     let y0 = null, dy = 0;
     bar.addEventListener('pointerdown', e=>{ y0 = e.clientY; dy = 0; bar._swiped = false; bar.style.transition = 'none'; try{ bar.setPointerCapture(e.pointerId); }catch(x){} });
@@ -3628,6 +3628,22 @@ function renderNote(){
   }
   updatePopTop();
 }
+/* v117 (Zoran 17.12.): STIGLA JE NOVA VERZIJA — sw.js je mali i menja se sa svakom objavom (zakazivanje-cache-vN). Pri otvaranju
+   i povratku u aplikaciju (najviše jednom u minutu) uporedi se N sa APP_VERSION; novija → natpis gore koji stoji dok se ne
+   dodirne (učita novu verziju adresom ?v=N — sw tada uzima mrežu) ili gurne nagore. Važi za Android aplikaciju i Chrome. */
+let zgVerProv = 0, zgVerNova = 0;
+const ZG_REFRESH_IC = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><polyline points="20 4 20 11 13 11"></polyline></svg>';
+async function zgProveriVerziju(){
+  if(Date.now() - zgVerProv < 60000) return; zgVerProv = Date.now();
+  try{
+    const r = await fetch('sw.js?p=' + Date.now(), { cache: 'no-store' }); if(!r.ok) return;
+    const m = /zakazivanje-cache-v(\d+)/.exec(await r.text()); const n = m ? parseInt(m[1], 10) : 0;
+    if(n > APP_VERSION){ zgVerNova = n; showNote('Stigla je nova verzija ' + n + ' — dodirni za osvežavanje.', { ms: 24*3600*1000, ic: ZG_REFRESH_IC, onTap: zgOsvezi }); }
+  }catch(e){ /* bez interneta — sledeći put */ }
+}
+function zgOsvezi(){ location.replace(location.pathname + '?v=' + (zgVerNova || APP_VERSION)); }
+setTimeout(zgProveriVerziju, 2500);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') setTimeout(zgProveriVerziju, 800); });
 function showBanner(msg, type){ showNote(msg, { warn: (type||'error') !== 'info' }); }
 function showQuickToast(msg){ showNote(msg); }
 
@@ -4466,7 +4482,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 116; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 117; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
