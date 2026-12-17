@@ -1,0 +1,2 @@
+Provera tajni (bez vrednosti): base64 1392 znakova, kljuc 1044 bajtova, sha256 121e606f3ffaa997, lozinka 24 znakova
+keytool error: java.io.EOFException
