@@ -104,19 +104,58 @@
     naPovratak: function(fn){ try{ App.addListener('resume', fn); }catch(e){} },
     naOdlazak: function(fn){ try{ App.addListener('pause', fn); }catch(e){} }
   };
+
+  /* 5a) v111 BRZI ULAZ u Kasu (Zoran 17.12., uzor Arhiva v426): prečica otvara SAMO Kasu — ništa od ranijeg otvaranja se
+     ne vidi (zg-wait sakrije stranicu dok se Kasa ne otvori; pri hladnom pokretanju to uradi MainActivity pre prvog
+     iscrtavanja). Iz takve Kase ✕ i korak nazad zatvaraju APLIKACIJU (povratak na početni ekran telefona), a odlazak
+     iz aplikacije (dugme za početni ekran, nedavne) takođe je zatvara — sledeće otvaranje sa ikonice je početni ekran. */
+  var brzi = false;
+  try{ var st = document.createElement('style'); st.textContent = 'html.zg-wait body{visibility:hidden}'; document.head.appendChild(st); }catch(e){}
+  if(window.ZG_KASA_START) setTimeout(function(){ document.documentElement.classList.remove('zg-wait'); }, 4000);   /* sigurnost */
+  function izadji(){ brzi = false; try{ App.exitApp(); }catch(e){} }
   function otvoriKasu(url){
     if(!/[?&]kasa=1\b/.test(String(url || ''))) return;
+    var H = document.documentElement; H.classList.add('zg-wait');
     var pokusaj = function(n){
-      if(typeof openKasa === 'function' && document.readyState !== 'loading'){
-        if(typeof kasaCloseFn === 'undefined' || !kasaCloseFn) openKasa();
+      if(typeof openKasa === 'function' && typeof overlayStack !== 'undefined' && document.readyState !== 'loading'){
+        try{
+          var ex = document.getElementById('exitBackdrop'); if(ex) ex.remove();
+          if(typeof kasaCloseFn !== 'undefined' && kasaCloseFn && overlayStack.length === 1 && overlayStack[0] === kasaCloseFn){ brzi = true; H.classList.remove('zg-wait'); return; }
+          var drugi = overlayStack.slice();
+          if(drugi.length) closeOverlaysTogether(drugi);   /* sve ranije otvoreno se zatvara (i Kasa) */
+          setTimeout(function(){ openKasa(); brzi = true; H.classList.remove('zg-wait'); }, drugi.length ? 120 : 0);
+        }catch(e){ console.error('zg-native kasa', e); H.classList.remove('zg-wait'); }
         return;
       }
-      if(n < 50) setTimeout(function(){ pokusaj(n + 1); }, 100);
+      if(n < 60) setTimeout(function(){ pokusaj(n + 1); }, 100); else H.classList.remove('zg-wait');
     };
     pokusaj(0);
   }
-  try{ App.getLaunchUrl().then(function(r){ otvoriKasu(r && r.url); }).catch(function(){}); }catch(e){}
+  try{ App.getLaunchUrl().then(function(r){ if(r && r.url) otvoriKasu(r.url); else document.documentElement.classList.remove('zg-wait'); }).catch(function(){}); }catch(e){}
   try{ App.addListener('appUrlOpen', function(e){ otvoriKasu(e && e.url); }); }catch(e){}
+  function kasaSamaGore(){ return brzi && typeof kasaCloseFn !== 'undefined' && kasaCloseFn && overlayStack.length === 1 && overlayStack[0] === kasaCloseFn; }
+  document.addEventListener('DOMContentLoaded', function(){
+    var orig = window.closeKasa;
+    if(typeof orig === 'function') window.closeKasa = function(){ if(kasaSamaGore()){ izadji(); return; } brzi = false; return orig.apply(this, arguments); };
+  });
+  if(ima('Precica')){ try{ reg('Precica').addListener('otisao', function(){ if(brzi) izadji(); }); }catch(e){} }
+
+  /* 5b) v111 dugme/pokret Nazad telefona: ide kroz istoriju same aplikacije (history.back), kao u Chrome-u.
+     WebView-ov sopstveni korak nazad preskače korake koje je stranica dodala bez dodira (npr. Kasa otvorena prečicom),
+     pa je nazad „ništa ne radio“. Redom: pitanje Izlazak otvoreno → izlaz; Kasa iz prečice → izlaz; otvoren prozor →
+     zatvara se; početni ekran → pitanje „Izlazak iz aplikacije“. */
+  try{
+    App.addListener('backButton', function(){
+      try{
+        if(document.getElementById('exitBackdrop')){ izadji(); return; }
+        if(kasaSamaGore()){ izadji(); return; }
+        if((typeof overlayStack !== 'undefined' && overlayStack.length) || (typeof exitTrapArmed !== 'undefined' && exitTrapArmed)){ history.back(); return; }
+        if(typeof showExitConfirm === 'function') showExitConfirm(); else izadji();
+      }catch(e){ console.error('zg-native nazad', e); }
+    });
+  }catch(e){ console.error('zg-native back', e); }
+  /* „Izađi“ u pitanju Izlazak zatvara aplikaciju odmah */
+  document.addEventListener('click', function(e){ if(e.target && e.target.closest && e.target.closest('#exitLeaveBtn')) setTimeout(izadji, 0); }, true);
 
   /* 6) „Izađi“ (showExitConfirm): u Chrome-u history.back zatvara karticu; u aplikaciji zatvaramo mi */
   window.addEventListener('popstate', function(){
