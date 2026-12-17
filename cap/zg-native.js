@@ -212,6 +212,15 @@
     Storage.prototype.setItem = function(k, v){ var r = origSet.apply(this, arguments); if(this === window.localStorage && (k === 'zg:items' || k === 'zg:hotel')) kasnije(); return r; };
     document.addEventListener('DOMContentLoaded', function(){ setTimeout(function(){ window.ZG_POZIV.stanje().then(function(){ posalji(); }).catch(function(){}); }, 800); });
   }
+  /* 8) v115 korak C: Google kalendar = kalendar telefona (dodatak Kalendar; logika ostaje u index.html, blok GOOGLE KALENDAR) */
+  if(ima('Kalendar')){
+    var Kl = reg('Kalendar');
+    window.ZG_KAL = {
+      kalendari: function(){ return Kl.kalendari(); },
+      upisi: function(o){ return Kl.upisi(o); },
+      obrisi: function(id){ return Kl.obrisi({ id: String(id) }); }
+    };
+  }
   /* dodir na obaveštenje „Ko zove“: …?poziv=t:ID (termin) | h:ID (hotel kartica) | q:ime (pretraga — više auta) */
   function otvoriKlijenta(url){
     var m = /[?&]poziv=([^&#]+)/.exec(String(url || '')); if(!m) return;

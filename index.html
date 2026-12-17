@@ -4254,7 +4254,7 @@ function calCfg(){ const v = lsGet('zg:cal'); let c = null; try{ c = v && v.valu
 function calSave(c){ return persistChecked('zg:cal', JSON.stringify(c)); }
 /* v20: nalog kalendara iz odgovora Google-a (organizer/creator primarnog kalendara) — za login_hint */
 function calEmailOf(ev){ const o = (ev && ev.organizer && ev.organizer.email) || (ev && ev.creator && ev.creator.email) || ''; return /^[^@\s]+@[^@\s]+$/.test(o) && !/calendar\.google\.com$/.test(o) ? o : ''; }
-function calHasTok(){ return !!calTok && Date.now() < calTokTo - 60000; }
+function calHasTok(){ if(window.ZG_KAL) return !!calCfg().kal; return !!calTok && Date.now() < calTokTo - 60000; }   /* v115: Android — bez ključa */
 function calStart(it){ const d = new Date(it.datum+'T'+(it.vreme||'00:00')+':00'); return isNaN(d) ? null : d; }
 function calWanted(it){ if(!it || isDone(it) || !it.datum || !it.vreme) return false; const d = calStart(it); return !!d && d.getTime() > Date.now(); }
 function calHash(it, c){ return JSON.stringify([it.datum, it.vreme, it.ime, it.auto, it.dimenzije, it.telefon, it.iznos, it.napomena, c.min]); }
@@ -4277,6 +4277,7 @@ function calEvent(it, c){
     reminders: { useDefault: false, overrides: [ { method: 'popup', minutes: c.min } ] } };
 }
 function calLoadGis(){
+  if(window.ZG_KAL) return Promise.resolve();   /* v115: Android ne koristi Google prozor */
   if(calGisP) return calGisP;
   calGisP = new Promise(res=>{
     const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
@@ -4295,6 +4296,7 @@ function calLoadGis(){
   return calGisP;
 }
 function calAskTok(){
+  if(window.ZG_KAL){ calNatSpisak(); return; }   /* v115 */
   if(!calClient){ calLoadGis(); showNote('Google se još učitava — dodirni ponovo za sekund.'); return; }
   calWaitTok = true; calUi();
   /* v20 (Zoran 29.10.): poznat nalog → Google preskače izbor naloga (login_hint, zvanična GIS dokumentacija) */
@@ -4319,6 +4321,7 @@ async function calApi(method, url, body){
   return { st: r.status, j };
 }
 async function calRun(){
+  if(window.ZG_KAL) return calNatRun();   /* v115: Android — kalendar telefona */
   if(calBusy || !calHasTok()) { calUi(); return; }
   calBusy = true; calUi();
   let done = 0;
@@ -4354,6 +4357,7 @@ function calStripHtml(){
 function calTileSub(){ const c = calCfg(); if(!c.on) return 'Nije povezan'; const n = calOps().length; return 'Povezan · podsetnik '+c.min+' min pre'+(n ? ' · čeka '+n : ''); }
 function calBodyHtml(){
   const c = calCfg(), n = calOps().length;
+  if(window.ZG_KAL) return calNatBodyHtml(c, n);   /* v115 */
   if(!c.on) return '<div class="field-hint" style="margin-bottom:16px;">Zakazani termini se sami upisuju u tvoj Google kalendar, menjaju i brišu kad ih ovde promeniš ili obrišeš. Kalendar ti šalje podsetnik na zaključan ekran.</div>'+
     '<div class="modal-actions"><button class="save-btn" onclick="calAskTok()">Poveži sa Google kalendarom</button></div>'+
     (calErr ? '<div class="field-hint" style="margin-top:12px; color:var(--coral); font-weight:700;">'+escapeHtml(calErr)+'</div>' : '');
@@ -4367,9 +4371,70 @@ function calBodyHtml(){
     '<div class="field-hint">Prekid veze: termini koji su već u kalendaru ostaju tamo; nove promene se više ne šalju.</div>';
 }
 function calSetMin(m){ const c = calCfg(); c.min = m; calSave(c); calUi(); showNote('Podsetnik: '+(m<60 ? m+' min' : (m/60)+' h')+' pre termina.'); calAfterChange(); }
+/* ---------- v115 (Zoran 17.12., korak C): GOOGLE KALENDAR U ANDROID APLIKACIJI = kalendar telefona ----------
+   Google ne dozvoljava prijavu unutar aplikacije (WebView), pa APK upisuje pravo u kalendar telefona (dodatak Kalendar,
+   Calendar Provider); kalendar Google naloga telefon sam sinhronizuje. Ista pravila (calOps, calEvent, calHash, mapa u zg:cal);
+   c.kal = id izabranog kalendara, c.kalIme. Bez id-ja događaja dodatak prvo traži isti naslov i početak (događaj iz Chrome-a). */
+let calNatLista = null, calNatIzbor = '';
+function calNatSpisak(){
+  calErr = ''; calNatLista = 'cekam'; calUi();
+  window.ZG_KAL.kalendari().then(r=>{
+    if(!r || !r.dozvola){ calNatLista = null; calErr = 'Bez dozvole za kalendar ne može. Dozvola: podešavanja telefona → Zakazivanje → Dozvole.'; calUi(); return; }
+    calNatLista = (r.lista||[]).slice().sort((a,b)=> (b.glavni - a.glavni) || (b.google - a.google));
+    if(!calNatLista.some(k=>k.id===calNatIzbor)) calNatIzbor = calNatLista.length ? calNatLista[0].id : '';
+    calUi();
+  }).catch(e=>{ calNatLista = null; calErr = 'Kalendari se ne čitaju.'; logError('kalendar', e && e.message || String(e)); calUi(); });
+}
+function calNatBodyHtml(c, n){
+  if(!c.on){
+    let h = '<div class="field-hint" style="margin-bottom:14px;">Zakazani termini se sami upisuju u kalendar na telefonu (tvoj Google nalog — vide se i u Google kalendaru), menjaju i brišu kad ih ovde promeniš ili obrišeš. Bez Google prozora. Termini koji su već u kalendaru iz Chrome-a se prepoznaju po imenu i vremenu — ne dupliraju se.</div>';
+    if(calNatLista === null) h += '<div class="modal-actions"><button class="save-btn" onclick="calNatSpisak()">Izaberi kalendar</button></div>';
+    else if(calNatLista === 'cekam') h += '<div class="field-hint">Čitam kalendare sa telefona…</div>';
+    else if(!calNatLista.length) h += '<div class="field-hint">Na telefonu nema kalendara u koji može da se upisuje (dodaj Google nalog u podešavanjima telefona).</div>';
+    else h += '<div class="field"><label>U koji kalendar</label>'+calNatLista.map(k=>'<button class="theme-opt'+(k.id===calNatIzbor?' on':'')+'" onclick="calNatIzbor=\''+k.id+'\'; calUi();"><span class="t-name">'+escapeHtml(k.ime||k.nalog||'Kalendar')+
+        '<small style="display:block;font-weight:400;opacity:.7">'+escapeHtml(k.google ? 'Google' : (k.nalog||'telefon'))+'</small></span><span class="t-check">'+(k.id===calNatIzbor?'✓':'')+'</span></button>').join('')+'</div>'+
+        '<div class="modal-actions"><button class="save-btn" onclick="calNatPovezi()">Poveži</button></div>';
+    return h + (calErr ? '<div class="field-hint" style="margin-top:12px; color:var(--coral); font-weight:700;">'+escapeHtml(calErr)+'</div>' : '');
+  }
+  return '<div class="field-hint" style="margin-bottom:12px;"><b>Povezano: '+escapeHtml(c.kalIme||'kalendar telefona')+'.</b> Budući zakazani termini su u kalendaru telefona. Obrisani i otkazani se brišu iz kalendara; završeni tamo ostaju.'+
+    (calBusy ? '<br>Upisujem u kalendar…' : n ? '<br>Čeka upis: '+n+'.' : '<br>Sve je upisano.')+'</div>'+
+    (n && !calBusy ? '<div class="modal-actions" style="margin-bottom:14px;"><button class="save-btn" onclick="calSendNow()">Upiši sada</button></div>' : '')+
+    '<div class="field"><label>Podsetnik pre termina</label><div class="cal-min">'+
+    CAL_MINS.map(m=>'<button class="'+(m===c.min?'on':'')+'" onclick="calSetMin('+m+')">'+(m<60 ? m+' min' : (m/60)+' h')+'</button>').join('')+'</div></div>'+
+    (calErr ? '<div class="field-hint" style="color:var(--coral); font-weight:700;">'+escapeHtml(calErr)+'</div>' : '')+
+    '<div class="modal-actions" style="margin-top:18px;"><button class="cancel-btn" style="flex:1;" onclick="calOff()">Prekini vezu</button></div>'+
+    '<div class="field-hint">Prekid veze: termini koji su već u kalendaru ostaju tamo; nove promene se više ne upisuju.</div>';
+}
+function calNatPovezi(){
+  const k = (calNatLista||[]).find(x=>x.id===calNatIzbor); if(!k) return;
+  const c = calCfg(); if(c.kal !== k.id) c.map = {};   /* drugi kalendar → stari id-jevi ne važe */
+  c.on = true; c.kal = k.id; c.kalIme = k.ime || k.nalog || 'kalendar'; calSave(c); calErr = ''; calNatLista = null;
+  showNote('Kalendar je povezan: '+c.kalIme+'. Budući termini idu u kalendar.');
+  calNatRun();
+}
+async function calNatRun(){
+  if(calBusy){ calUi(); return; }
+  const K = window.ZG_KAL; if(!K || !calCfg().kal){ calUi(); return; }
+  calBusy = true; calErr = ''; calUi();
+  try{
+    for(let guard = 0; guard < 500; guard++){
+      const op = calOps()[0]; if(!op) break;
+      const c = calCfg(), it = getItem(op.id), m = c.map[op.id];
+      if(op.t === 'del'){
+        try{ await K.obrisi(m.e); }catch(e){ logError('kalendar', 'brisanje '+(e && e.message || e)); }
+        const c2 = calCfg(); delete c2.map[op.id]; calSave(c2); continue;
+      }
+      const ev = calEvent(it, c), st = calStart(it);
+      const r = await K.upisi({ kal: c.kal, id: m ? m.e : '', naslov: ev.summary, opis: ev.description, pocetak: st.getTime(), kraj: st.getTime() + 30*60000, min: c.min });
+      if(!r || !r.id){ calErr = 'Kalendar nije prihvatio termin.'; break; }
+      const c2 = calCfg(), it2 = getItem(op.id); if(it2) c2.map[op.id] = { e: String(r.id), h: calHash(it2, c2) }; calSave(c2);
+    }
+  }catch(e){ calErr = /DOZVOLA/.test(String(e && e.message || e)) ? 'Nema dozvole za kalendar (podešavanja telefona → Zakazivanje → Dozvole).' : 'Upis u kalendar nije uspeo.'; logError('kalendar', e && e.message || String(e)); }
+  calBusy = false; calUi();
+}
 function calOff(){
   showConfirm('Prekinuti vezu sa Google kalendarom? Termini koji su već tamo ostaju.', ()=>{
-    const c = calCfg(); c.on = false; delete c.hint; calSave(c);
+    const c = calCfg(); c.on = false; delete c.hint; calSave(c); calNatLista = null;
     try{ if(calTok && window.google) google.accounts.oauth2.revoke(calTok, ()=>{}); }catch(e){}
     calTok = null; calErr = ''; calUi(); showNote('Veza sa kalendarom je prekinuta.');
   }, 'Da, prekini');
@@ -4381,7 +4446,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 114; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 115; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5848,8 +5913,8 @@ function renderSettingsTiles(){
     settingsTile('💾','Rezervna kopija', last ? 'Poslednja: '+lastBackupDisplay() : 'Još nije napravljena','openSettingsSub(\'backup\')')+
     (window.ZG_PRECICA ? settingsTile('📌','Prečica na početnom ekranu','Kasa jednim dodirom','zgPrecicaKasa()') : '')+   /* v110 (Zoran 17.12.): samo Android aplikacija */
     (window.ZG_POZIV ? settingsTile('📞','Ko zove', zgPozivOn ? 'Uključeno' : 'Isključeno — dodir uključuje','zgPozivTap()').replace('class="tile-sub"','class="tile-sub" id="pozivSub"') : '')+   /* v114 (Zoran 17.12., korak B): samo Android */
-    (window.ZG_NATIVE ? settingsTile('📅','Google kalendar','U Android aplikaciji stiže uskoro','zgKalendarUskoro()')   /* Google ne dozvoljava prijavu unutar aplikacije (WebView) — kalendar telefona je sledeći korak */
-      : settingsTile('📅','Google kalendar', calTileSub(),'openSettingsSub(\'cal\')'))+
+    ((window.ZG_NATIVE && !window.ZG_KAL) ? settingsTile('📅','Google kalendar','U Android aplikaciji stiže uskoro','zgKalendarUskoro()')   /* stariji APK bez dodatka Kalendar */
+      : settingsTile('📅','Google kalendar', calTileSub(),'openSettingsSub(\'cal\')'))+   /* v115: Android = kalendar telefona (ZG_KAL) */
     settingsTile('🔑','Gemini API ključ', getApiKey() ? 'Ključ je unet' : 'Ključ nije unet','openSettingsSub(\'apikey\')')+
     settingsTile('🗑','Korpa', trashTileSub(),'openTrashScreen()')+
     settingsTile('⏱','Brzina otvaranja', merenjeTx(merenjaLista()[0]),'openMerenja()'));
@@ -5911,6 +5976,7 @@ function openSettingsSub(key){
     title='Google kalendar';
     body='<div id="calBody">'+calBodyHtml()+'</div>';
     calLoadGis();
+    if(window.ZG_KAL && !calCfg().on) setTimeout(calNatSpisak, 0);   /* v115: Android — odmah spisak kalendara (dozvola jednom) */
   } else if(key==='errlog'){
     title='Dnevnik grešaka';
     body=errLogBodyHtml();
@@ -6477,7 +6543,7 @@ function openHelpScreen(){
     { t:'Telefon i SMS', c:'Na kartici je broj napisan čitljivo (063 880 8260). Dok kucaš broj (u terminu i u hotel kartici), ispod polja se uživo ispisuje podeljen u grupe sa brojem cifara („066 390 00 · 8 cifara“), pa odmah vidiš da li fali ili je višak cifra; kad izađeš iz polja, broj ostaje upisan sa razmacima. U hotel kartici prevuci polje Telefon ulevo — ispod se pojavi zeleno 📞 Pozovi. U terminu: kad je polje prazno, 📞 otvara Telefon na spisku poziva (kopiraš broj, 📋 ga nalepi); kad je broj upisan, 📞 zove klijenta, a 💬 otvara Poruke sa gotovim podsetnikom („Poštovani, podsećamo Vas na termin za zamenu guma sutra u 12:00. Tire Time“) — samo dodirneš Pošalji. Kad broja nema, 📞 otvara Telefon (da prepišeš broj iz poziva), a 📋 nalepi kopirani broj.' },
     { t:'Hotel za gume', c:'Kvadrat 🏨 Hotel otvara spisak klijenata čije gume čuvaš, po grupama (svaka grupa na svojoj tamnijoj traci; kvadrati i traka sezone gore stoje, pomera se samo spisak): ⚠ Sporno (crveno, npr. nije došao na zamenu), Čekaju zamenu (broj u boji polja vremena) i ✓ Zamenjeno ove sezone (zeleno). Gore su kvadrati kao na početnom ekranu: Novi (nov hotel klijent), Pretraži (otvara polje za pretragu) i Završeno (klijenti čije gume više ne čuvamo, po mesecima; ponovni dodir ili korak nazad vraća spisak) i Excel (ceo hotel u Excel fajl u Preuzimanjima, uređen kao aplikacija: list Hotel po grupama Sporno / Čekaju zamenu / Zamenjeno / Završeno, list Finansije po klijentu sa sezonama u boji i zbirom; fajl deliš iz programa kojim ga otvaraš — Pošalji kao datoteku — ili iz Preuzimanja). Prevuci klijenta udesno → Završeno: ide u Završeno, a njegovo mesto je slobodno. U Završenom prevuci udesno → Vrati u hotel (ako je mesto u međuvremenu zauzeto, otvori se kartica da upišeš novo). Ispod kvadrata piše sezona (zimska 1.10.–kraj februara, letnja 1.3.–30.9.) i koliko je zamenjeno. Broj u kvadratu je mesto gde su gume. Pretraga po imenu, registraciji, dimenziji, brendu, adresi ili broju. Dodavanje: kvadrat Novi → izaberi klijenta iz termina (ili prazna kartica); ili u otvorenom terminu dugme „🏨 U hotel“ na slici; ili dugi pritisak na termin → 🏨 U hotel za gume. Uklanjanje: prevuci klijenta u spisku ulevo → Izbriši (pita pre brisanja) — kartica ide u korpu (Podešavanja → Korpa), odakle se vraća dugmetom Vrati, sa svim podacima i starim redovima.' },
     { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod je broj naplata. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. OZNAKE (Račun, Euro, ime radnika…): 🏷 + (gore desno, pored 📒 Predaje) otvara spisak — + Nova oznaka, dodir = vidi se / skrivena, prevuci ulevo = izbriši. Vidljive oznake stoje gore sa zbirom i brojem naplata (npr. Račun 10.000 (2)) i to su ujedno prekidači: dodirni naplatu u spisku, pa dodir na oznaku je doda ili skine (odmah se čuva); za novu naplatu dok kucaš iznos isto, a posle upisa se oznake gase. Naplata može imati više oznaka i tada ulazi u svaki taj zbir; UKUPNO se ne menja. Oznake naplate stoje u prvom redu (posle vremena), a opis tada ide u red ispod. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato. ✎ pored oznake = preimenuj (važi i za naplate u kasi; isti naziv kao druga oznaka = spajanje). ✓ Predato u potvrdi pokaže i zbir po oznakama, a zbir ostaje trajno u 📒 Predaje (dugme desno od broja naplata; ulazi u rezervnu kopiju; prevuci ulevo = izbriši; predaja vraćena iz korpe se tu briše). Dug opis: u spisku do 2 reda, a dodir na polje Opis u izmeni pokaže ceo tekst. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju (i oznake).' },
-    { t:'Android aplikacija', c:'Zakazivanje postoji i kao aplikacija za Android (instalira se iz APK fajla). Izgleda i radi isto, ali njeni podaci su odvojeni od Chrome-a: brisanje podataka sajta u Chrome-u ih ne dira. Prelazak: u Chrome-u Podešavanja → Rezervna kopija - izvezi, pa u aplikaciji Rezervna kopija - uvezi; Gemini ključ se upiše ponovo (ne ide u kopiju). Posle prelaska radi samo u aplikaciji, da se podaci ne razdvoje. Prečica: dug pritisak na ikonicu aplikacije pokazuje Kasa (otvara samo Kasu; ✕ ili korak nazad tada zatvaraju aplikaciju, kao i odlazak na početni ekran telefona); Podešavanja → 📌 Prečica na početnom ekranu stavlja posebnu ikonicu Kasa na početni ekran (telefon pita za potvrdu; na Xiaomi telefonu treba dozvola „Prečice na početnom ekranu“). Google kalendar u aplikaciji još ne radi — stiže kao kalendar telefona.' },
+    { t:'Android aplikacija', c:'Zakazivanje postoji i kao aplikacija za Android (instalira se iz APK fajla). Izgleda i radi isto, ali njeni podaci su odvojeni od Chrome-a: brisanje podataka sajta u Chrome-u ih ne dira. Prelazak: u Chrome-u Podešavanja → Rezervna kopija - izvezi, pa u aplikaciji Rezervna kopija - uvezi; Gemini ključ se upiše ponovo (ne ide u kopiju). Posle prelaska radi samo u aplikaciji, da se podaci ne razdvoje. Prečica: dug pritisak na ikonicu aplikacije pokazuje Kasa (otvara samo Kasu; ✕ ili korak nazad tada zatvaraju aplikaciju, kao i odlazak na početni ekran telefona); Podešavanja → 📌 Prečica na početnom ekranu stavlja posebnu ikonicu Kasa na početni ekran (telefon pita za potvrdu; na Xiaomi telefonu treba dozvola „Prečice na početnom ekranu“). Google kalendar u aplikaciji upisuje termine u kalendar telefona (Podešavanja → Google kalendar → izbor kalendara → Poveži; bez Google prozora).' },
     { t:'Ko zove (Android)', c:'Podešavanja → 📞 Ko zove uključuje prepoznavanje klijenta pri dolaznom pozivu (telefon jednom pita za dozvole). Kad zove broj iz termina ili hotela, gore se pojavi obaveštenje: ime, auto · prečnik · registracija, sledeći termin i iznos, broj hotela i koje gume su kod nas. Dodir otvara zakazan termin; ako ga nema — hotel karticu; ako ni nje — poslednji završen termin. Klijent sa više auta: dodir otvara pretragu po imenu. Nepoznat broj: ništa. Isti dodir na pločicu isključuje. Na Xiaomi telefonu, ako obaveštenje ne stiže dok je aplikacija zatvorena, uključi za Zakazivanje „Automatsko pokretanje“.' },
     { t:'Hotel kartica', c:'U naslovu, pored broja hotela, piše koliko je zamena izvršeno (redovi finansija sa iznosom Zamena i završeni termini). Kartica je kao fascikla sa dva lista: 👤 Klijent i gume (krem; slike i podaci) i 💰 Finansije (zeleno) — jezičci ispod naslova, na jezičku Finansije piše datum poslednjeg reda. Prevuci levo ili desno bilo gde van slike → drugi list, u krug (prevlačenje po slici lista slike). Jedno Sačuvaj i ↶ ↷ važe za obe strane. Duga adresa: dodir raširi polje preko celog reda da se vidi cela; izlazak ga vraća u jedan red. 🤖 AI gore: AI ne čita slike sam — dodir na 🤖 otvori slike kartice, označiš one na kojima je tablica ili guma i dodirneš Pročitaj (kad je u kartici samo jedna slika, čita je odmah). AI pročita gumu (dimenzija, brend, godina — u okvir po oznaci 3PMSF) i tablicu i upiše ih samo u prazna polja, zeleno označeno — proveri, pa Sačuvaj. God. = godina proizvodnje gume (DOT). Dole su 📷 Slikaj i 🖼️ Galerija (slike vozila idu u karticu), zatim Zakaži, Zamena sezone, Otkaži i Sačuvaj. Redom: Ime i prezime | Adresa, Telefon | Mesto (broj gde su gume), Auto | Registracija; zatim žuti okvir ☀️ Letnje i plavi ❄️ Zimske — svaki sa Dimenzija | Brend, a u naslovnom redu okvira Alu / Čelik (felna) i God. (dimenziju kucaš samo ciframa na brojevnoj tastaturi, npr. 2156517 → 215/65 R17; dodir na Alu ili Čelik označi kvačicom, ponovni dodir skida; bez oznake = bez felne); pa Status (Aktivan, ⚠ Sporno, ✓ Završeno), „Kod nas su: letnje / zimske / ništa“, U hotelu od | Cena mesečno i Napomena. Gore su slike auta, iste kao u terminima: 📷 Slikaj i 🖼️ Galerija dodaju slike direktno u kartici, dodir na sliku otvara pregled (★ profilna, 🗑 briše); sve se čuva dugmetom Sačuvaj. Polja rade kao u terminu: dodir isprazni polje, a stari tekst se vidi osenčen (kucanje ili diktat upisuje novo, drugi dodir vraća stari tekst za ispravku, Backspace u praznom polju = korak nazad u prethodno polje, strelica na tastaturi = sledeće polje). Napomena se otvara preko celog ekrana kao u terminu (↶ ↷ Sačuvaj; nazad čuva samo napomenu, ostale izmene čekaju Sačuvaj). Ispod su finansije: zbir hotel, zamena i ukupno (Ukupno istaknuto tamno, na tamnijoj traci); redovi su po sezonama (traka sa nazivom sezone i zbirom; zima plavo, leto žuto, po datumu reda), i svaki red kao polja Datum, Hotel, Zamena i Napomena — dodir na polje i menjaš direktno, zbir se odmah preračuna; ＋ Dodaj red (gore, ispod zbira) dodaje nov red na vrh (korak nazad dok je prazan = odustaneš od reda); svaki red je svoja pločica, traka sezone sa zbirom je samo na prvoj pločici te sezone. Brisanje: dugi pritisak na red → označavanje (dodir označava još redova, Označi sve; ✕ ili nazad prekida), dole 🗑 Obriši označeno → potvrda; ↶ vraća, a na Sačuvaj obrisani redovi idu u korpu (Podešavanja → Korpa → Vrati ih vraća u karticu). Red sa oznakom „📅 iz termina“ je završen termin, trajno upisan u karticu: izmena tu menja i taj termin (iznos = hotel + zamena) i obrnuto. Hotel je trajna evidencija: brisanje termina (i iz Završenog ili korpe) NE briše red u hotelu — red se briše samo ovde, i tada na Sačuvaj i njegov termin iz Završenog ide u korpu zajedno sa redom. Jedino kad termin vratiš iz Završenog u zakazane (greškom označen kao urađen), njegov red sam nestaje. Dole: 📅 Zakaži (kartica se sačuva, pa kalendar i sat, pa nov termin sa podacima kartice — upisuje se na Sačuvaj), Zamena sezone (letnje ↔ zimske; red u finansije upisuješ sam), Otkaži, Sačuvaj.' },
     { t:'Termin hotel klijenta', c:'Na kartici na početnom ekranu pored imena piše 🏨 i broj (⚠ ako je sporno). U terminu je traka „Hotel br. … · kod nas: …“ — dodir otvara hotel karticu. Iznos je podeljen: Zamena + Hotel = Ukupno; Hotel se sam predloži (meseci od prošle zamene × cena), a možeš ga promeniti. Kad termin prevučeš u Završeno, klijent prelazi u „zamenjeno ove sezone“, a kod nas se okrene (posle zimske zamene: letnje). Ako termin vratiš iz Završenog, vrati se i to.' },
