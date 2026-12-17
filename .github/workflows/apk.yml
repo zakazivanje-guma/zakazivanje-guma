@@ -2,7 +2,7 @@
 # Aplikacija učitava stranicu sa https://zakazivanje-guma.github.io/zakazivanje-guma/ (server.url), pa se APK pravi
 # SAMO kad se menja Android deo (android-app/**) ili ručno. Sa grane radna = samo provera da se APK pravi; sa main = izdanje.
 # Stalni link: https://github.com/zakazivanje-guma/zakazivanje-guma/releases/latest/download/Zakazivanje.apk
-# Potpis: tajne ZG_KEYSTORE_B64 i ZG_KEY_PASS (postavlja Zoran; kopija ključa u smernicama sm/kljucevi/zakazivanje.jks).
+# Potpis: šifrovan ključ android-app/zg.jks.enc + tajna ZG_KEY_PASS (postavlja Zoran; ključ u smernicama sm/kljucevi/zakazivanje.jks).
 name: APK
 on:
   workflow_dispatch:
@@ -34,21 +34,21 @@ jobs:
       - name: Capacitor sync
         run: npx cap sync android
       - name: Kljuc za potpis
+        # Ključ je u repou ŠIFROVAN (android-app/zg.jks.enc, AES-256, PBKDF2 200.000); otključava ga tajna ZG_KEY_PASS (24 znaka).
+        # (17.12.: duga tajna ZG_KEYSTORE_B64 se sa telefona nalepila skraćena — zato bez nje.)
         env:
-          KS: ${{ secrets.ZG_KEYSTORE_B64 }}
           KP: ${{ secrets.ZG_KEY_PASS }}
         run: |
-          if [ -n "$KS" ] && [ -n "$KP" ]; then
-            echo "$KS" | base64 -d > $RUNNER_TEMP/zg.jks
-            echo "Provera tajni (bez vrednosti): base64 ${#KS} znakova, kljuc $(stat -c%s $RUNNER_TEMP/zg.jks) bajtova, sha256 $(sha256sum $RUNNER_TEMP/zg.jks | cut -c1-16), lozinka ${#KP} znakova" | tee "$GITHUB_WORKSPACE/tajne.txt"
-            keytool -list -keystore $RUNNER_TEMP/zg.jks -storepass "$KP" 2>&1 | grep -iE "alias|entry|error|exception|keystore" | tee -a "$GITHUB_WORKSPACE/tajne.txt" || true
+          if [ -n "$KP" ] && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in zg.jks.enc -out $RUNNER_TEMP/zg.jks -pass env:KP; then
+            keytool -list -keystore $RUNNER_TEMP/zg.jks -storepass "$KP" -alias zakazivanje > /dev/null
             echo "ZG_KEYSTORE=$RUNNER_TEMP/zg.jks" >> $GITHUB_ENV
             echo "ZG_KEY_PASS=$KP" >> $GITHUB_ENV
             echo "POTPIS=pravi" >> $GITHUB_ENV
+            echo "Ključ otključan (sha256 $(sha256sum $RUNNER_TEMP/zg.jks | cut -c1-16))" | tee "$GITHUB_WORKSPACE/tajne.txt"
           elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "GREŠKA: nema tajni ZG_KEYSTORE_B64 / ZG_KEY_PASS — izdanje bez pravog ključa se ne pravi"; exit 1
+            echo "GREŠKA: tajna ZG_KEY_PASS fali ili ne otključava ključ — izdanje se ne pravi" | tee "$GITHUB_WORKSPACE/tajne.txt"; exit 1
           else
-            echo "Nema tajni: provera izrade sa privremenim ključem (APK se ne izdaje)"; echo "POTPIS=privremeni" >> $GITHUB_ENV
+            echo "Nema ispravne ZG_KEY_PASS: provera izrade sa privremenim ključem (APK se ne izdaje)" | tee "$GITHUB_WORKSPACE/tajne.txt"; echo "POTPIS=privremeni" >> $GITHUB_ENV
           fi
       - name: Gradle
         run: |
