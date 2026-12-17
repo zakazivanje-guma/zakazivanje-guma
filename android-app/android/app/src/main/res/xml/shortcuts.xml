@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stalna prečica (dug pritisak na ikonicu): Kasa. Isti id „kasa“ kao prečica na početnom ekranu (PrecicaPlugin). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="kasa"
+        android:enabled="true"
+        android:icon="@drawable/precica_kasa"
+        android:shortcutShortLabel="@string/precica_kasa">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://zakazivanje-guma.github.io/zakazivanje-guma/?kasa=1"
+            android:targetPackage="tiretime.zakazivanje"
+            android:targetClass="tiretime.zakazivanje.MainActivity" />
+    </shortcut>
+</shortcuts>
