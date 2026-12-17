@@ -157,6 +157,14 @@
   /* „Izađi“ u pitanju Izlazak zatvara aplikaciju odmah */
   document.addEventListener('click', function(e){ if(e.target && e.target.closest && e.target.closest('#exitLeaveBtn')) setTimeout(izadji, 0); }, true);
 
+  /* v112: broj APK-a (App.getInfo → build) i stvarna veličina slova u ovom WebView-u (font-size 100px → izmereno) */
+  window.ZG_APK_INFO = async function(){
+    var b = ''; try{ var i = await App.getInfo(); b = 'APK ' + (i && i.build || '?'); }catch(e){ b = 'APK ?'; }
+    var d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;line-height:1;'; d.textContent = 'M';
+    document.body.appendChild(d); var z = Math.round(parseFloat(getComputedStyle(d).fontSize)); var h = d.getBoundingClientRect().height; d.remove();
+    return b + ' · slova ' + Math.round(h) + ' %';
+  };
+
   /* 6) „Izađi“ (showExitConfirm): u Chrome-u history.back zatvara karticu; u aplikaciji zatvaramo mi */
   window.addEventListener('popstate', function(){
     setTimeout(function(){ try{ if(typeof exitConfirmed !== 'undefined' && exitConfirmed) App.exitApp(); }catch(e){} }, 0);
