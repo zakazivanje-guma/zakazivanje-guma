@@ -27,6 +27,13 @@
 
         </activity>
 
+        <!-- v114 korak B „Ko zove“: dolazni poziv (PHONE_STATE, izuzet od ograničenja) → obaveštenje sa klijentom -->
+        <receiver android:name=".PozivPrijemnik" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -43,4 +50,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Slikaj: kamera unutar aplikacije (getUserMedia); Capacitor traži dozvolu kad stranica zatraži kameru -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- v114 korak B „Ko zove“: broj dolaznog poziva (Android 9+: READ_CALL_LOG + READ_PHONE_STATE) i obaveštenje -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

@@ -1,0 +1,70 @@
+package tiretime.zakazivanje;
+
+import android.Manifest;
+import android.os.Build;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+/* v114 korak B „Ko zove“ — uključivanje (dozvole), spisak klijenata, isključivanje. */
+@CapacitorPlugin(name = "Poziv", permissions = {
+    @Permission(alias = "poziv", strings = { Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG }),
+    @Permission(alias = "obavestenja", strings = { "android.permission.POST_NOTIFICATIONS" })
+})
+public class PozivPlugin extends Plugin {
+    private boolean imaDozvole() {
+        boolean p = getPermissionState("poziv") == PermissionState.GRANTED;
+        boolean o = Build.VERSION.SDK_INT < 33 || getPermissionState("obavestenja") == PermissionState.GRANTED;
+        return p && o;
+    }
+
+    private JSObject stanjeObj() {
+        JSObject r = new JSObject();
+        r.put("ukljuceno", Klijenti.sp(getContext()).getBoolean(Klijenti.UKLJ, false) && imaDozvole());
+        r.put("dozvole", imaDozvole());
+        r.put("proizvodjac", Build.MANUFACTURER);
+        return r;
+    }
+
+    @PluginMethod
+    public void stanje(PluginCall call) { call.resolve(stanjeObj()); }
+
+    @PluginMethod
+    public void ukljuci(PluginCall call) {
+        if (imaDozvole()) { posleDozvola(call); return; }
+        String[] a = Build.VERSION.SDK_INT >= 33 ? new String[] { "poziv", "obavestenja" } : new String[] { "poziv" };
+        requestPermissionForAliases(a, call, "posleDozvola");
+    }
+
+    @PermissionCallback
+    private void posleDozvola(PluginCall call) {
+        boolean ok = imaDozvole();
+        Klijenti.sp(getContext()).edit().putBoolean(Klijenti.UKLJ, ok).apply();
+        if (ok) Klijenti.kanal(getContext());
+        call.resolve(stanjeObj());
+    }
+
+    @PluginMethod
+    public void iskljuci(PluginCall call) {
+        Klijenti.sp(getContext()).edit().putBoolean(Klijenti.UKLJ, false).apply();
+        call.resolve(stanjeObj());
+    }
+
+    @PluginMethod
+    public void spisak(PluginCall call) {
+        JSObject m = call.getObject("mapa", new JSObject());
+        Klijenti.sp(getContext()).edit().putString(Klijenti.SPISAK, m.toString()).apply();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void probaj(PluginCall call) {   /* „Probaj“: isto obaveštenje kao za pravi poziv, za dati broj */
+        Klijenti.pozvao(getContext(), call.getString("broj", ""));
+        call.resolve();
+    }
+}
