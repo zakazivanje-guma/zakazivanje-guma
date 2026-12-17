@@ -4381,7 +4381,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 111; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 112; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -5808,12 +5808,14 @@ function openSettings(){
   if(settingsCloseFn) return;
   const el = document.createElement('div'); el.className='settings-screen'; el.id='settingsScreen';
   el.innerHTML = '<div class="set-header"><button class="set-back" onclick="settingsBack()" aria-label="Nazad">'+SETTINGS_BACK_SVG+'</button>'+
-    '<h2 class="set-title serif" id="setTitle"></h2><span class="set-ver">verzija '+APP_VERSION+errBadgeHtml()+'</span></div><div class="set-body" id="setBody"></div>';
+    '<h2 class="set-title serif" id="setTitle"></h2><span class="set-ver">verzija '+APP_VERSION+errBadgeHtml()+'<span id="setApk"></span></span></div><div class="set-body" id="setBody"></div>';
   document.body.appendChild(el);
   document.body.style.overflow='hidden';
   settingsCloseFn = ()=>{ const x=document.getElementById('settingsScreen'); if(x) x.remove(); document.body.style.overflow=''; settingsCloseFn=null; settingsSubFn=null; };
   pushOverlay(settingsCloseFn);
   renderSettingsTiles();
+  /* v112: Android aplikacija — broj APK-a i stvarna veličina slova (provera: da li telefon uvećava slova; 100 % = kao Chrome) */
+  if(window.ZG_APK_INFO) window.ZG_APK_INFO().then(t=>{ const e = document.getElementById('setApk'); if(e && t) e.textContent = ' · '+t; }).catch(()=>{});
 }
 function setSettingsView(title, bodyHtml){
   const t=document.getElementById('setTitle'), bd=document.getElementById('setBody'), sc=document.getElementById('settingsScreen');
