@@ -84,6 +84,15 @@
     }catch(e){ console.error('zg-native clipboard', e); }
   }
 
+  /* 3a) v116 AI obrada: Google AI Studio u Custom Tab-u (APK 12+; stariji APK nema „otvori“ → greška → stranica otvara sama) */
+  if(ima('Spoljno')){
+    var Sp2 = reg('Spoljno');
+    window.ZG_SPOLJNO = {
+      otvori: function(url){ return Sp2.otvori({ url: url }); },
+      nalepi: function(){ return Sp2.nalepi().then(function(r){ return (r && r.tekst) || ''; }); }
+    };
+  }
+
   /* 4) trake telefona */
   if(ima('Trake')){
     var Trake = reg('Trake');

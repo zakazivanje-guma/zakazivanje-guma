@@ -1373,6 +1373,26 @@ input.eu-date::-webkit-datetime-edit{ opacity:0; }
 
 /* v89 (Zoran 2.12., kao Stanje guma v18): jednoredna polja su textarea.one-line — Chrome tada ne pokazuje traku 🔑💳📍 iznad tastature */
 textarea.one-line, .field textarea.one-line, .zf .field textarea.one-line, .form-full textarea.one-line{ resize:none !important; min-height:0 !important; overflow:hidden !important; white-space:pre !important; overflow-wrap:normal !important; display:block; box-sizing:border-box; }
+  /* v116 AI obrada (klon Arhive) */
+  .ai-step{ background:var(--bg-card); border:1.5px solid var(--line); border-radius:16px; padding:14px 16px; margin:0 0 12px; }
+  .ai-step-n{ font-size:11.5px; font-weight:700; letter-spacing:.06em; opacity:.6; margin-bottom:4px; }
+  .ai-step-t{ font-weight:700; font-size:16px; margin-bottom:4px; }
+  .ai-step-s{ font-size:14px; line-height:1.45; opacity:.8; }
+  .ai-step-b{ width:100%; margin-top:12px; }
+  .ai-on{ background:var(--bg-card); border:1.5px solid var(--line); border-radius:16px; padding:16px; margin:0 0 12px; }
+  .ai-on-t{ font-weight:700; font-size:19px; color:var(--green); }
+  .ai-on-s{ font-size:14px; opacity:.75; margin-top:4px; }
+  .ai-set-lbl{ font-size:13px; font-weight:700; opacity:.7; margin:18px 4px 8px; }
+  #aiBody .settings-card{ background:var(--bg-card); border:1.5px solid var(--line); border-radius:16px; overflow:hidden; }
+  .ai-use-row{ display:flex; justify-content:space-between; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); font-size:13.5px; color:var(--text); }
+  .ai-use-row:last-child{ border-bottom:none; }
+  .ai-use-row span{ opacity:.7; flex:none; }
+  .ai-use-row b{ font-weight:600; text-align:right; overflow-wrap:anywhere; }
+  .ai-last{ padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px; line-height:1.45; color:var(--text); }
+  .ai-last:last-child{ border-bottom:none; }
+  .ai-last small{ display:block; opacity:.7; }
+  .ai-last.ai-fail, .ai-last .ai-fail-tx{ color:var(--coral); opacity:1; }
+  #aiBody .settings-hint{ font-size:12.5px; opacity:.7; margin:10px 4px; line-height:1.45; }
 </style>
 </head>
 <body>
@@ -2443,7 +2463,7 @@ async function triggerAITablica(newPics){
     const sys = 'Na fotografijama je automobil koji je došao u vulkanizersku radnju u Srbiji. Pročitaj registarsku tablicu. '+
       'Vrati ISKLJUČIVO JSON {"tablica": oznaka sa tablice tačno kako piše, velikim slovima, sa razmakom i crticom kao na srpskim tablicama '+
       '(npr. "NS 123-AB", "BG 1234-CD"); ako tablica nije jasno čitljiva na nijednoj slici, prazan string}. Ne izmišljaj i ne pogađaj slova.';
-    const r = await geminiStructuredRequest(sys, parts, { type:'object', properties:{ tablica:{ type:'string' } }, required:['tablica'] }, 100, 30000);
+    const r = await geminiStructuredRequest(sys, parts, { type:'object', properties:{ tablica:{ type:'string' } }, required:['tablica'] }, 100, 30000, 'Tablica sa slike');
     const t = normTab(r.tablica);
     if(formDraft === draft && t && !String(draft.tablica||'').trim()){
       const el = document.getElementById('fTab');
@@ -2491,7 +2511,7 @@ async function callGeminiOpisSlika(pics, auto){
     'na srpskom latinicom, malim slovima, odvojeno zarezima — marka i model ako se vidi, boja auta, vrsta i boja felni, marka guma ako se čita, '+
     'oštećenja, čitljiva registarska tablica i drugi natpisi (npr. "beli golf 7, alu felne, ns 123-ab, ogrebotina na prednjem braniku"); najviše 25 reči}. '+
     'Ne izmišljaj ono što se ne vidi jasno.';
-  const r = await geminiStructuredRequest(sys, parts, { type:'object', properties:{ opis:{ type:'string' } }, required:['opis'] }, 300, 60000);
+  const r = await geminiStructuredRequest(sys, parts, { type:'object', properties:{ opis:{ type:'string' } }, required:['opis'] }, 300, 60000, 'Opis slika');
   return String(r.opis||'').trim();
 }
 
@@ -3289,7 +3309,7 @@ let hkAiSel = new Set(), hkAiSelFn = null;
 function hkAiIzbor(){
   if(!hkDraft) return;
   if(hkAiRun > 0){ showNote('AI još čita — sačekaj.'); return; }
-  if(!getApiKey()){ showNote('Nema AI ključa — upiši ga u Podešavanjima.', {warn:true}); return; }
+  if(!getApiKey()){ aiNeedKey(); return; }
   const p = hkPics();
   if(!p.length){ showNote('Nema slika — prvo Slikaj ili Galerija.'); return; }
   if(p.length === 1){ showNote('AI čita sliku…'); hkAiCitaj(p); return; }
@@ -3333,7 +3353,7 @@ async function hkAiCitaj(arr){
     for(const pic of arr.slice(0, 8)){
       const parts = await picParts([pic], 1600, 0.88);
       let r;
-      try{ r = await geminiStructuredRequest(HK_AI_SYS, parts, HK_AI_SCHEMA, 2048, 30000); }
+      try{ r = await geminiStructuredRequest(HK_AI_SYS, parts, HK_AI_SCHEMA, 2048, 30000, 'Guma sa slike'); }
       catch(err){ logError('hotel-ai', (err && err.message) || String(err)); continue; }
       if(hkDraft !== draft) return;
       const t = normTab(r.tablica);
@@ -4446,7 +4466,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 115; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 116; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -4592,7 +4612,7 @@ async function handleIncomingText(text){
   if(!text || !text.trim()) return;
   if(!getApiKey()){
     restoreManualInput(text);
-    showBanner('Nije unet Gemini API ključ — Podešavanja (⚙) → Gemini API ključ.');
+    aiNeedKey();   /* v116: kao Arhiva — AI bez ključa otvara AI obradu (3 koraka) */
     return;
   }
   isProcessing = true; render();
@@ -4826,6 +4846,215 @@ window.addEventListener('resize', ()=>{
 function saveAiFormatStatus(mode, rejections){
   lsSet('zg:aiFormatStatus', JSON.stringify({ mode: mode, reasons: rejections || [], at: new Date().toISOString() }));
 }
+/* MODUL ai-dnevnik v2 — v2 (Zakazivanje v116, 17.12.2026.): e.kind (vrsta posla) → blok „ovog meseca po vrsti posla“ (kao Arhiva).
+   v1 — izvor: Arhiva v174 (Podešavanja → AI obrada: trošak i poslednje obrade, probano 20.10.2026.)
+Upotreba (uz modul gemini v2):
+  const log = [], t0 = Date.now();
+  try{
+    const resp = await geminiFetch(models, body, 60000, AIDN_THINK, log);
+    const data = await resp.json();  …
+    aiDnevnikAdd({name:'Glasovni unos: …', model:resp.geminiModel, usage:data.usageMetadata, ms:Date.now() - t0, log});
+  }catch(e){ aiDnevnikFail({name:'…', err:e.message, log}); throw e; }
+  HTML: aiDnevnikHtml() → blokovi „trošak“ i „poslednje obrade“ (ubaciti u ekran AI podešavanja; izbor modela i ključ
+  ostaju kako ih aplikacija već ima, izgled po uzoru na Arhivu). CSS: ai-dnevnik.css (koristi --ink, --ink-dim, --line,
+  --danger i klasu settings-card iz aplikacije).
+Prilagođava se: AIDN_KEY (prefiks aplikacije), AIDN_MODELS (isti spisak kao u aplikaciji, cene iz zvaničnog cenovnika).
+*/
+const AIDN_KEY = 'zg:aiUsage';
+/* Cene po 1M tokena (USD), plaćeni nivo. 3.5 Flash-Lite: deepmind.google/models/gemini/flash-lite (20.10.2026.);
+   3.8 Flash: ai.google.dev/gemini-api/docs/pricing (29.09.2026.). think = thinkingLevel za modul gemini. */
+const AIDN_MODELS = [
+  {id:'gemini-3.5-flash-lite', name:'Gemini 3.5 Flash-Lite', prices:[{to:'', inp:0.30, out:2.50}]},
+  {id:'gemini-3.8-flash', name:'Gemini 3.8 Flash', think:'low', prices:[{to:'2026-12-31', inp:0.75, out:3.75}, {to:'', inp:1.50, out:7.50}]}
+];
+const AIDN_THINK = Object.fromEntries(AIDN_MODELS.filter(m=>m.think).map(m=>[m.id, m.think]));
+function aidnEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function aidnYmd(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function aidnInt(n){ try{ return Number(n || 0).toLocaleString('sr-Latn-RS'); }catch(e){ return String(n || 0); } }
+function aidnUsd(v){
+  v = Number(v) || 0;
+  const d = v === 0 ? 0 : (v < 0.01 ? 4 : (v < 1 ? 3 : 2));
+  let s; try{ s = v.toLocaleString('sr-Latn-RS', {minimumFractionDigits:d, maximumFractionDigits:d}); }catch(e){ s = v.toFixed(d); }
+  return s + ' $';
+}
+function aidnSec(ms){ return (Math.round((ms || 0) / 100) / 10).toFixed(1).replace('.', ',') + ' s'; }
+function aidnModel(id){ return AIDN_MODELS.find(m=>m.id === id) || null; }
+function aidnCost(id, inp, out){
+  const m = aidnModel(id); if(!m) return 0;
+  const d = aidnYmd(), p = m.prices.find(x=>!x.to || d <= x.to);
+  return (inp * p.inp + out * p.out) / 1e6;
+}
+function aidnLoad(){
+  const empty = ()=>({n:0, inp:0, out:0, usd:0});
+  try{
+    const o = JSON.parse(localStorage.getItem(AIDN_KEY) || 'null');
+    if(o && typeof o === 'object') return {months:o.months || {}, kinds:o.kinds || {}, total:o.total || empty(), last:Array.isArray(o.last) ? o.last : []};
+  }catch(e){}
+  return {months:{}, kinds:{}, total:empty(), last:[]};
+}
+function aidnSave(u){ try{ localStorage.setItem(AIDN_KEY, JSON.stringify(u)); }catch(e){} }
+function aidnAtt(log){ return (log || []).map(a=>[a.st, a.ms]).slice(-12); }
+/* e: {name, kind (v2, neobavezno: vrsta posla; inače name), model, usage: usageMetadata iz odgovora, ms, log, parts} */
+function aiDnevnikAdd(e){
+  const um = e.usage || {};
+  const inp = um.promptTokenCount || 0, out = (um.candidatesTokenCount || 0) + (um.thoughtsTokenCount || 0);
+  const usd = aidnCost(e.model, inp, out);
+  const u = aidnLoad(), mk = aidnYmd().slice(0, 7);
+  const add = o=>{ o = o || {}; o.n = (o.n || 0) + 1; o.inp = (o.inp || 0) + inp; o.out = (o.out || 0) + out; o.usd = (o.usd || 0) + usd; return o; };
+  u.months[mk] = add(u.months[mk]); u.total = add(u.total);
+  Object.keys(u.months).sort().slice(0, -12).forEach(k=>{ delete u.months[k]; });
+  const kd = String(e.kind || e.name || '').slice(0, 40); u.kinds = u.kinds || {}; u.kinds[mk] = u.kinds[mk] || {};
+  u.kinds[mk][kd] = add(u.kinds[mk][kd]); Object.keys(u.kinds).sort().slice(0, -2).forEach(k=>{ delete u.kinds[k]; });
+  u.last.unshift({ts:Date.now(), model:e.model || '', name:String(e.name || '').slice(0, 80), inp, out, usd,
+    tm:{ai:e.ms || 0, tries:(e.log || []).length || 1, parts:e.parts || 1, att:aidnAtt(e.log)}});
+  u.last = u.last.slice(0, 10);
+  aidnSave(u);
+}
+/* neuspela obrada: vidi se crveno, ne ulazi u trošak */
+function aiDnevnikFail(e){
+  const u = aidnLoad(), log = e.log || [];
+  u.last.unshift({ts:Date.now(), model:(log[log.length - 1] || {}).m || e.model || '', name:String(e.name || '').slice(0, 80),
+    fail:String(e.err || '').slice(0, 200), tm:{att:aidnAtt(log)}});
+  u.last = u.last.slice(0, 10);
+  aidnSave(u);
+}
+function aidnAttText(att){
+  return 'pokušaji: ' + att.map(([st, ms])=>st === 'T' ? 'bez odgovora ' + aidnSec(ms) : (st >= 200 && st < 300) ? 'uspeh ' + aidnSec(ms) : st + ' posle ' + aidnSec(ms)).join(' · ');
+}
+function aiDnevnikHtml(){
+  const u = aidnLoad(), cm = u.months[aidnYmd().slice(0, 7)] || {n:0, inp:0, out:0, usd:0};
+  const row = o=>aidnInt(o.n || 0) + ' obrada · ' + aidnInt((o.inp || 0) + (o.out || 0)) + ' tokena · ≈ ' + aidnUsd(o.usd || 0);
+  const when = ts=>{ const d = new Date(ts || 0); return d.getDate() + '.' + (d.getMonth() + 1) + '. ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const mname = id=>{ const m = aidnModel(id); return m ? m.name : (id || ''); };
+  return '<div class="ai-set-lbl">Trošak</div><div class="settings-card">' +
+    '<div class="ai-use-row"><span>Ovaj mesec</span><b>' + aidnEsc(row(cm)) + '</b></div>' +
+    '<div class="ai-use-row"><span>Ukupno</span><b>' + aidnEsc(row(u.total)) + '</b></div></div>' +
+    (function(){ const ks = u.kinds[aidnYmd().slice(0, 7)] || {}, names = Object.keys(ks).sort((a, b)=>ks[b].n - ks[a].n);
+      return names.length ? '<div class="ai-set-lbl">Ovog meseca po vrsti posla</div><div class="settings-card">' + names.map(n=>'<div class="ai-use-row"><span>' + aidnEsc(n) + '</span><b>' +
+        aidnEsc(aidnInt(ks[n].n) + '× · ' + aidnUsd(ks[n].usd)) + '</b></div>').join('') + '</div>' : ''; })() +
+    '<div class="ai-set-lbl">Poslednje obrade</div><div class="settings-card">' +
+    (u.last.length ? u.last.map(x=>{
+      const att = x.tm && x.tm.att && x.tm.att.length ? '<small>' + aidnEsc(aidnAttText(x.tm.att)) + '</small>' : '';
+      if(x.fail != null) return '<div class="ai-last ai-fail">✗ ' + aidnEsc(x.name) + '<small>' + aidnEsc(when(x.ts) + ' · ' + mname(x.model)) + '</small>' +
+        '<small class="ai-fail-tx">' + aidnEsc(x.fail) + '</small>' + att + '</div>';
+      const tm = x.tm || {};
+      return '<div class="ai-last">' + aidnEsc(x.name) + '<small>' + aidnEsc(when(x.ts) + ' · ' + mname(x.model)) + '</small>' +
+        '<small>' + aidnEsc(aidnInt(x.inp) + ' ulaz · ' + aidnInt(x.out) + ' izlaz · ≈ ' + aidnUsd(x.usd)) + '</small>' +
+        '<small>' + aidnEsc('vreme: Google ' + aidnSec(tm.ai) + (tm.parts > 1 ? ' · delova: ' + tm.parts : '') + ' · pokušaja: ' + (tm.tries || 1)) + '</small>' + att + '</div>';
+    }).join('') : '<div class="ai-use-row"><span>Još nema obrada.</span></div>') + '</div>' +
+    '<div class="settings-hint">Na besplatnom nivou obrada ništa ne košta. iznos pokazuje koliko bi koštalo na plaćenom nivou, po Google-ovim cenama (izlaz uključuje i „razmišljanje“ modela).</div>';
+}
+
+/* ---------- v116 (Zoran 17.12.): AI OBRADA — klon Arhive (v415–v416 ključ u 3 koraka, AI obrada: model, trošak) ----------
+   Bez ključa: 3 koraka (Otvori Google AI Studio → kopiraj ključ → Nalepi ključ; aplikacija sama proveri ključ) + „Već imam ključ“.
+   Sa ključem: stanje, Proveri / Promeni / Obriši ključ, Model (3.5 Flash-Lite / 3.8 Flash), „Ako model ne odgovori“ 3/5/10 s
+   (posle toliko sekundi bez odgovora pita se drugi model — modul gemini v7 hedgeMs), trošak (modul ai-dnevnik v2).
+   Bez saglasnosti i bez slika-uputstva (Zoran 17.12.). Modeli: ai.google.dev/gemini-api/docs/models (oba „Stable“, 17.12.). */
+const AI_MODEL_DEF = 'gemini-3.5-flash-lite', AI_WAITS = [3, 5, 10], AI_STUDIO = 'https://aistudio.google.com/apikey';
+let aiMode = '';   /* '' | 'steps' (promena ključa) | 'manual' (upis rukom) */
+function aiModelId(){ const v = lsGet('zg:aiModel'); const id = v && v.value; return AIDN_MODELS.some(m=>m.id===id) ? id : AI_MODEL_DEF; }
+function aiModels(){ const a = aiModelId(); const b = AIDN_MODELS.find(m=>m.id!==a); return [a, b ? b.id : '']; }
+function aiWaitSec(){ const v = lsGet('zg:aiWait'); const n = parseInt(v && v.value, 10); return AI_WAITS.includes(n) ? n : 3; }
+function aiModelName(id){ const m = aidnModel(id); return m ? m.name : id; }
+function aiTileSub(){
+  if(!getApiKey()) return 'Isključen — uključi u 3 koraka';
+  const u = aidnLoad(), cm = u.months[aidnYmd().slice(0, 7)];
+  return 'Uključen · '+aiModelName(aiModelId())+(cm && cm.n ? ' · ovaj mesec ≈ '+aidnUsd(cm.usd) : '');
+}
+function aiKeyTail(){ const k = getApiKey(); return k ? '••••'+k.slice(-4) : ''; }
+function aiStepCard(n, t, s, btn){
+  return '<div class="ai-step"><div class="ai-step-n">KORAK '+n+' OD 3</div><div class="ai-step-t">'+t+'</div><div class="ai-step-s">'+s+'</div>'+(btn||'')+'</div>';
+}
+function aiScreenHtml(){
+  const k = getApiKey();
+  if(aiMode === 'manual'){
+    return '<div class="field"><label>Google Gemini API ključ</label>'+
+      '<input id="sApiKey" type="password" enterkeyhint="done" onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); aiSaveManual(); }" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value=""></div>'+
+      '<div class="modal-actions"><button class="cancel-btn" onclick="aiMode=\''+(k ? '' : '')+'\'; aiRefresh();">Otkaži</button><button class="save-btn" onclick="aiSaveManual()">Proveri i sačuvaj</button></div>'+
+      '<div class="field-hint" style="margin-top:12px;">Ključ se čuva samo na ovom telefonu i ne ide u rezervnu kopiju.</div>';
+  }
+  if(!k || aiMode === 'steps'){
+    return '<div class="field-hint" style="margin-bottom:14px;">AI (unos termina glasom i tekstom, čitanje tablice i gume sa slike) radi sa tvojim besplatnim Google ključem. Ključ se pravi jednom.</div>'+
+      aiStepCard(1, 'Otvori Google AI Studio', 'Prijavi se svojim Google nalogom i prihvati uslove.', '<button class="save-btn ai-step-b" onclick="aiOpenStudio()">Otvori Google AI Studio ↗</button>')+
+      aiStepCard(2, 'Napravi i kopiraj ključ', 'Dodirni „Create API key“, pa „Create key“, pa ikonicu za kopiranje pored ključa. Posle kopiranja se ništa ne vidi — ključ je ipak kopiran.', '')+
+      aiStepCard(3, 'Vrati se ovde i nalepi', (window.ZG_NATIVE ? 'Dodirni ✕ gore levo (ili ◁ Nazad), pa „Nalepi ključ“. ' : '')+'Aplikacija sama proveri ključ.', '<button class="save-btn ai-step-b" onclick="aiPaste()">Nalepi ključ</button>')+
+      settingsTile('✍️','Već imam ključ — upiši ga','','aiMode=\'manual\'; aiRefresh(); setTimeout(()=>{ const e=document.getElementById(\'sApiKey\'); if(e) e.focus(); }, 50);')+
+      settingsTile('💳','Besplatan ili plaćeni ključ?','','aiTierInfo()')+
+      (k ? settingsTile('↩️','Zadrži sadašnji ključ', aiKeyTail(),'aiMode=\'\'; aiRefresh();') : '');
+  }
+  const mid = aiModelId(), w = aiWaitSec();
+  return '<div class="ai-on"><div class="ai-on-t">✓ AI je uključen</div><div class="ai-on-s">Ključ '+aiKeyTail()+' · '+escapeHtml(aiModelName(mid))+'</div></div>'+
+    settingsTile('✔️','Proveri ključ','','aiCheckNow()')+
+    settingsTile('🔁','Promeni ključ','','aiMode=\'steps\'; aiRefresh();')+
+    settingsTile('🗑','Obriši ključ','','aiDelete()').replace('class="tile-title"','class="tile-title" style="color:var(--coral)"')+
+    '<div class="ai-set-lbl">Model</div>'+
+    AIDN_MODELS.map(m=>'<button class="theme-opt'+(m.id===mid?' on':'')+'" onclick="aiSetModel(\''+m.id+'\')"><span class="t-name">'+escapeHtml(m.name)+
+      '<small style="display:block;font-weight:400;opacity:.7">'+(m.think ? 'Jači i skuplji' : 'Najjeftiniji i brz')+'</small></span><span class="t-check">'+(m.id===mid?'✓':'')+'</span></button>').join('')+
+    '<div class="ai-set-lbl">Ako model ne odgovori</div><div class="cal-min">'+AI_WAITS.map(s=>'<button class="'+(s===w?'on':'')+'" onclick="aiSetWait('+s+')">'+s+' s</button>').join('')+'</div>'+
+    '<div class="field-hint" style="margin:6px 4px 4px;">Kad izabrani model ne počne da odgovara za ovoliko sekundi (ili javi grešku), aplikacija sama pita drugi model; važi prvi odgovor.</div>'+
+    aiDnevnikHtml()+ aiFormatStatusHtml();
+}
+function aiNeedKey(){ openSettings(); openSettingsSub('apikey'); showNote('Za AI treba Google ključ — uključi ga u 3 koraka.'); }
+function aiRefresh(){ const b = document.getElementById('aiBody'); if(b) b.innerHTML = aiScreenHtml(); }
+function aiSetModel(id){ persistChecked('zg:aiModel', id); aiRefresh(); showNote('Model: '+aiModelName(id)+'.'); }
+function aiSetWait(s){ persistChecked('zg:aiWait', String(s)); aiRefresh(); showNote('Drugi model posle '+s+' s bez odgovora.'); }
+function aiOpenStudio(){
+  const S = window.ZG_SPOLJNO;
+  if(S && S.otvori) S.otvori(AI_STUDIO).catch(()=>{ try{ window.open(AI_STUDIO, '_blank'); }catch(e){} });
+  else { try{ window.open(AI_STUDIO, '_blank'); }catch(e){} }
+}
+function aiExtractKey(t){ const m = /AIza[0-9A-Za-z_\-]{30,}/.exec(String(t||'')); return m ? m[0] : String(t||'').trim(); }
+let aiBusy = false;
+async function aiPaste(){
+  if(aiBusy) return;
+  let t = '';
+  try{ t = (window.ZG_SPOLJNO && window.ZG_SPOLJNO.nalepi) ? await window.ZG_SPOLJNO.nalepi() : await navigator.clipboard.readText(); }catch(e){ t = ''; }
+  const k = aiExtractKey(t);
+  if(!k || k.length < 20 || /\s/.test(k)){ showBanner('Nije pronađen ključ za nalepljivanje. Kopiraj ga u Google AI Studio ili ga upiši ovde.'); aiMode = 'manual'; aiRefresh(); return; }
+  aiTrySave(k);
+}
+function aiSaveManual(){ const e = document.getElementById('sApiKey'); const k = aiExtractKey(e ? e.value : ''); if(!k){ showBanner('Upiši ključ.'); return; } aiTrySave(k); }
+/* provera ključa: spisak modela (bez tokena, bez troška) — ai.google.dev/api/models „models.list“ */
+async function aiCheckKey(k){
+  try{
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': k } });
+    if(r.ok) return 'ok';
+    return (r.status === 400 || r.status === 401 || r.status === 403) ? 'los' : 'greska '+r.status;
+  }catch(e){ return 'mreza'; }
+}
+async function aiTrySave(k){
+  aiBusy = true; showNote('Proveravam ključ…');
+  const st = await aiCheckKey(k); aiBusy = false;
+  if(st === 'ok'){ setApiKey(k); aiMode = ''; aiRefresh(); showBanner('Ključ radi — AI je uključen.', 'info'); return; }
+  if(st === 'mreza'){ showBanner('Nema interneta — ključ nije proveren ni sačuvan. Pokušaj ponovo.'); return; }
+  showBanner(st === 'los' ? 'Google ne prihvata ovaj ključ. Kopiraj ga ponovo u Google AI Studio.' : 'Provera nije uspela ('+st+'). Pokušaj ponovo.');
+}
+async function aiCheckNow(){
+  if(aiBusy) return; aiBusy = true; showNote('Proveravam ključ…');
+  const st = await aiCheckKey(getApiKey()); aiBusy = false;
+  showBanner(st === 'ok' ? 'Ključ radi.' : st === 'mreza' ? 'Nema interneta — provera nije moguća.' : st === 'los' ? 'Google više ne prihvata ovaj ključ — promeni ga.' : 'Provera nije uspela ('+st+').', st === 'ok' ? 'info' : undefined);
+}
+function aiDelete(){
+  showConfirm('Obrisati ključ? AI neće raditi dok ne nalepiš ključ. Ključ ostaje u tvom Google AI Studio — kad ti zatreba, kopiraj ga ponovo i nalepi. Obrade i trošak ostaju zapisani.', ()=>{
+    setApiKey(''); aiMode = ''; aiRefresh(); showNote('Ključ je obrisan.');
+  }, 'Da, obriši');
+}
+let aiTierCloseFn = null;
+function aiTierInfo(){
+  const b = document.createElement('div'); b.className = 'modal-backdrop'; b.id = 'aiTierBackdrop';
+  const r = (h, t)=>'<div style="margin:0 0 12px;"><b>'+h+'</b><div style="font-size:14px; line-height:1.5;">'+t+'</div></div>';
+  b.innerHTML = '<div class="modal" style="border-radius:22px;"><button class="modal-close-x" onclick="closeAiTier()" aria-label="Zatvori">✕</button><h2 class="serif">Besplatan ili plaćeni ključ</h2>'+
+    r('Besplatan', 'Ništa ne košta. Google ograničava broj obrada i sme da koristi poslato za unapređenje svojih proizvoda; to mogu da čitaju i ljudi.')+
+    r('Plaćeni', 'U Google AI Studio dodirni „Set up billing“, poveži način plaćanja i uplati unapred. Google tada ne koristi poslato za unapređenje proizvoda. Plaća se samo potrošeno.')+
+    r('Isti ključ', 'Prelazak na plaćeni nivo ne menja ključ — u aplikaciji ne treba ništa da menjaš.')+
+    r('Gde se vidi nivo', 'Aplikacija ne može da vidi koji nivo imaš. To piše u Google AI Studio, na stranici „Projects“.')+'</div>';
+  document.body.appendChild(b);
+  b.addEventListener('click', e=>{ if(e.target === b) closeAiTier(); });
+  aiTierCloseFn = ()=>{ const x = document.getElementById('aiTierBackdrop'); if(x) x.remove(); aiTierCloseFn = null; };
+  pushOverlay(aiTierCloseFn);
+}
+function closeAiTier(){ if(aiTierCloseFn) closeOverlay(aiTierCloseFn); }
+
 function aiFormatStatusHtml(){
   const r = lsGet('zg:aiFormatStatus');
   if(!r) return '';
@@ -4839,7 +5068,7 @@ function aiFormatStatusHtml(){
    408, 429 i 5xx, sa rastućim čekanjem i malo nasumičnog odstupanja; 400/402/403 se ne ponavljaju).
    Redosled: glavni model → posle ~1 s opet glavni → posle ~2 s rezervni → posle ~4 s opet rezervni.
    Vraća odgovor (resp) čim stigne nešto što nije privremena greška; inače jasna poruka na srpskom. */
-/* MODUL gemini v6 */
+/* MODUL gemini v7 */
 const GEMINI_RETRY_STATUS = [408,429,500,502,503,504];
 const GEMINI_HEDGE_MS = 3000, GEMINI_HEDGE_PER_MB = 1500;
 function geminiErrorText(body){
@@ -4849,7 +5078,7 @@ function geminiErrorText(body){
 function geminiHttpError(status, body){
   logError('Gemini', 'HTTP '+status+': '+geminiErrorText(body).slice(0,300));
   if(status===401) return new Error('Google nije prihvatio ključ (401 - neautorizovan). Proveri da li si ključ tačno nalepio u Podešavanjima, ili napravi nov ključ na aistudio.google.com.');
-  if(status===400 && /API key/i.test(body)) return new Error('Gemini API ključ nije važeći. Proveri ga u Podešavanjima.');
+  if(status===400 && /API key/i.test(body)) return new Error('Gemini API ključ nije važeći. Proveri ga: Podešavanja → AI obrada.');
   return new Error('Gemini greška ('+status+'): '+geminiErrorText(body).slice(0,200));
 }
 /* SSE delovi (ili običan JSON) → jedan odgovor oblika generateContent; null = nečitljivo */
@@ -4932,7 +5161,7 @@ function geminiFetch(models, body, timeoutMs, think, log, opts){
     if(think && think[m]) b = Object.assign({}, body, {generationConfig:Object.assign({}, body.generationConfig || {}, {thinkingConfig:{thinkingLevel:think[m]}})});
     return (cache[m] = JSON.stringify(b));
   };
-  const hedgeMs = (models[1] || opts.hedgeSame) && !(think && think[models[0]]) ? (opts.hedgeMs || GEMINI_HEDGE_MS) + Math.round(bodyFor(models[0]).length / 1048576 * GEMINI_HEDGE_PER_MB) : 0;
+  const hedgeMs = (models[1] || opts.hedgeSame) && (opts.hedgeMs || !(think && think[models[0]])) ? (opts.hedgeMs || GEMINI_HEDGE_MS) + Math.round(bodyFor(models[0]).length / 1048576 * GEMINI_HEDGE_PER_MB) : 0;
   return new Promise((resolve, rejectRaw)=>{
     const reject = e=>{ logError('Gemini', String(e && e.message || e).slice(0,300)); rejectRaw(e); };   /* prilagođeno: dnevnik grešaka */
     let next = 0, pending = 0, tries = 0, done = false, lastErr = null, hardErr = null, netMsg = '', pauseTm = null, hedgeTm = null;
@@ -4988,7 +5217,7 @@ function geminiFetch(models, body, timeoutMs, think, log, opts){
   });
 }
 
-async function geminiStructuredRequest(sys, parts, schema, maxOutputTokens, timeoutMs){
+async function geminiStructuredRequest(sys, parts, schema, maxOutputTokens, timeoutMs, kind){   /* v116: kind = vrsta posla (AI obrada → trošak) */
   /* v58 (20.11.): limit važi za razmišljanje + odgovor zajedno (zvanična dokumentacija Gemini, „thinking“). Rezervni model
      (gemini-3.6-flash) razmišlja (podrazumevano medium) i sa malim limitom (tablica 100, opis 300) vraćao je odsečen JSON —
      a pokreće se i paralelno posle GEMINI_HEDGE_MS. Zato: najmanje 2048 i rezervni model razmišlja „low“. */
@@ -5000,12 +5229,15 @@ async function geminiStructuredRequest(sys, parts, schema, maxOutputTokens, time
   ];
   const rejections = [];
   let resp, usedMode = '';
+  const log = [], t0 = Date.now(), name = kind || 'AI';
+  try{
   for(let i=0; i<attempts.length; i++){
-    resp = await geminiFetch([GEMINI_MODEL, GEMINI_MODEL_BACKUP], {
+    /* v116: izabrani model + drugi kao rezervni; drugi se pita posle izabranih sekundi bez odgovora (AI obrada) */
+    resp = await geminiFetch(aiModels(), {
       systemInstruction: { parts: [{ text: sys }] },
       contents: [{ role:'user', parts: parts }],
       generationConfig: attempts[i].gc
-    }, timeoutMs, { [GEMINI_MODEL_BACKUP]: 'low' });
+    }, timeoutMs, AIDN_THINK, log, { hedgeMs: aiWaitSec()*1000 });
     if(resp.ok){ usedMode = attempts[i].mode; break; }
     const errBody = await resp.text().catch(()=> '');
     if(resp.status===400 && !/API key/i.test(errBody) && i < attempts.length-1){
@@ -5014,8 +5246,10 @@ async function geminiStructuredRequest(sys, parts, schema, maxOutputTokens, time
     }
     throw geminiHttpError(resp.status, errBody);
   }
+  }catch(e){ aiDnevnikFail({ name, err: e && e.message || String(e), log }); throw e; }
   saveAiFormatStatus(usedMode, rejections);
   const data = await resp.json();
+  aiDnevnikAdd({ name, kind: name, model: resp.geminiModel, usage: data.usageMetadata, ms: Date.now() - t0, log });
   const candidate = data.candidates && data.candidates[0];
   if(!candidate) throw new Error('Gemini nije vratio rezultat.');
   const raw = (candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text) || '';
@@ -5052,7 +5286,7 @@ async function callGeminiForBooking(rawText){
     napomena:{ type:'string' }, telefon:{ type:'string' }, nesigurno:{ type:'string' },
     radnja:{ type:'string', enum:['novi','izmena','otkaz'] }, termini:{ type:'array', items:{ type:'string' }, description:'id-jevi termina za izmenu' } },
     required:['radnja','termini','datum','vreme','ime','auto','dimenzije','tablica','iznos','napomena','telefon','nesigurno'] };
-  const r = await geminiStructuredRequest(sys, [{ text: rawText }], schema, 1500, 30000);
+  const r = await geminiStructuredRequest(sys, [{ text: rawText }], schema, 1500, 30000, 'Unos termina');
   return {
     datum: normDatum(r.datum),
     vreme: normVreme(r.vreme),
@@ -5915,7 +6149,7 @@ function renderSettingsTiles(){
     (window.ZG_POZIV ? settingsTile('📞','Ko zove', zgPozivOn ? 'Uključeno' : 'Isključeno — dodir uključuje','zgPozivTap()').replace('class="tile-sub"','class="tile-sub" id="pozivSub"') : '')+   /* v114 (Zoran 17.12., korak B): samo Android */
     ((window.ZG_NATIVE && !window.ZG_KAL) ? settingsTile('📅','Google kalendar','U Android aplikaciji stiže uskoro','zgKalendarUskoro()')   /* stariji APK bez dodatka Kalendar */
       : settingsTile('📅','Google kalendar', calTileSub(),'openSettingsSub(\'cal\')'))+   /* v115: Android = kalendar telefona (ZG_KAL) */
-    settingsTile('🔑','Gemini API ključ', getApiKey() ? 'Ključ je unet' : 'Ključ nije unet','openSettingsSub(\'apikey\')')+
+    settingsTile('✨','AI obrada', aiTileSub(),'openSettingsSub(\'apikey\')')+   /* v116: kao Arhiva (ključ u 3 koraka, model, trošak) */
     settingsTile('🗑','Korpa', trashTileSub(),'openTrashScreen()')+
     settingsTile('⏱','Brzina otvaranja', merenjeTx(merenjaLista()[0]),'openMerenja()'));
 }
@@ -5981,12 +6215,8 @@ function openSettingsSub(key){
     title='Dnevnik grešaka';
     body=errLogBodyHtml();
   } else if(key==='apikey'){
-    title='Gemini API ključ';
-    body='<div class="field"><label>Google Gemini API ključ</label>'+
-      '<input id="sApiKey" type="password" enterkeyhint="done" onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); saveApiKeySetting(); }" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+escapeHtml(getApiKey())+'"></div>'+
-      '<div class="field-hint" style="margin-bottom:18px;">Ključ se čuva samo na ovom telefonu, u ovom pregledaču. Napraviš ga besplatno na aistudio.google.com (bez kartice) → Get API key. Potreban je za unos termina iz donje trake i za AI ćaskanje. Isti ključ kao u Kućnoj apoteci: kopiraj ga odande (Podešavanja) i nalepi ovde.</div>'+
-      '<div class="modal-actions"><button class="save-btn" onclick="saveApiKeySetting()">Sačuvaj</button></div>'+
-      aiFormatStatusHtml();
+    title='AI obrada'; aiMode = '';
+    body='<div id="aiBody">'+aiScreenHtml()+'</div>';
   } else return;
   setSettingsView(title, body);
   if(key==='backup') refreshBackupDirRow();
@@ -6545,6 +6775,7 @@ function openHelpScreen(){
     { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod je broj naplata. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. OZNAKE (Račun, Euro, ime radnika…): 🏷 + (gore desno, pored 📒 Predaje) otvara spisak — + Nova oznaka, dodir = vidi se / skrivena, prevuci ulevo = izbriši. Vidljive oznake stoje gore sa zbirom i brojem naplata (npr. Račun 10.000 (2)) i to su ujedno prekidači: dodirni naplatu u spisku, pa dodir na oznaku je doda ili skine (odmah se čuva); za novu naplatu dok kucaš iznos isto, a posle upisa se oznake gase. Naplata može imati više oznaka i tada ulazi u svaki taj zbir; UKUPNO se ne menja. Oznake naplate stoje u prvom redu (posle vremena), a opis tada ide u red ispod. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato. ✎ pored oznake = preimenuj (važi i za naplate u kasi; isti naziv kao druga oznaka = spajanje). ✓ Predato u potvrdi pokaže i zbir po oznakama, a zbir ostaje trajno u 📒 Predaje (dugme desno od broja naplata; ulazi u rezervnu kopiju; prevuci ulevo = izbriši; predaja vraćena iz korpe se tu briše). Dug opis: u spisku do 2 reda, a dodir na polje Opis u izmeni pokaže ceo tekst. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju (i oznake).' },
     { t:'Android aplikacija', c:'Zakazivanje postoji i kao aplikacija za Android (instalira se iz APK fajla). Izgleda i radi isto, ali njeni podaci su odvojeni od Chrome-a: brisanje podataka sajta u Chrome-u ih ne dira. Prelazak: u Chrome-u Podešavanja → Rezervna kopija - izvezi, pa u aplikaciji Rezervna kopija - uvezi; Gemini ključ se upiše ponovo (ne ide u kopiju). Posle prelaska radi samo u aplikaciji, da se podaci ne razdvoje. Prečica: dug pritisak na ikonicu aplikacije pokazuje Kasa (otvara samo Kasu; ✕ ili korak nazad tada zatvaraju aplikaciju, kao i odlazak na početni ekran telefona); Podešavanja → 📌 Prečica na početnom ekranu stavlja posebnu ikonicu Kasa na početni ekran (telefon pita za potvrdu; na Xiaomi telefonu treba dozvola „Prečice na početnom ekranu“). Google kalendar u aplikaciji upisuje termine u kalendar telefona (Podešavanja → Google kalendar → izbor kalendara → Poveži; bez Google prozora).' },
     { t:'Ko zove (Android)', c:'Podešavanja → 📞 Ko zove uključuje prepoznavanje klijenta pri dolaznom pozivu (telefon jednom pita za dozvole). Kad zove broj iz termina ili hotela, gore se pojavi obaveštenje: ime, auto · prečnik · registracija, sledeći termin i iznos, broj hotela i koje gume su kod nas. Dodir otvara zakazan termin; ako ga nema — hotel karticu; ako ni nje — poslednji završen termin. Klijent sa više auta: dodir otvara pretragu po imenu. Nepoznat broj: ništa. Isti dodir na pločicu isključuje. Na Xiaomi telefonu, ako obaveštenje ne stiže dok je aplikacija zatvorena, uključi za Zakazivanje „Automatsko pokretanje“.' },
+    { t:'AI obrada', c:'Podešavanja → ✨ AI obrada. Bez ključa: 3 koraka — Otvori Google AI Studio (u Android aplikaciji otvara se u njoj; ✕ ili Nazad vraća nazad), napravi i kopiraj ključ, pa „Nalepi ključ“: aplikacija sama proveri ključ i uključi AI. Ključ možeš i da upišeš („Već imam ključ“). AI bez ključa sam otvara ovaj ekran. Sa ključem: Proveri, Promeni i Obriši ključ; Model (Gemini 3.5 Flash-Lite — najjeftiniji i brz, ili 3.8 Flash — jači i skuplji); „Ako model ne odgovori“ 3/5/10 s — posle toliko sekundi bez odgovora aplikacija sama pita drugi model, važi prvi odgovor; trošak ovog meseca i ukupno, po vrsti posla (unos termina, tablica, guma, opis slika) i poslednje obrade. Na besplatnom ključu ništa ne košta — iznos pokazuje koliko bi koštalo na plaćenom nivou.' },
     { t:'Hotel kartica', c:'U naslovu, pored broja hotela, piše koliko je zamena izvršeno (redovi finansija sa iznosom Zamena i završeni termini). Kartica je kao fascikla sa dva lista: 👤 Klijent i gume (krem; slike i podaci) i 💰 Finansije (zeleno) — jezičci ispod naslova, na jezičku Finansije piše datum poslednjeg reda. Prevuci levo ili desno bilo gde van slike → drugi list, u krug (prevlačenje po slici lista slike). Jedno Sačuvaj i ↶ ↷ važe za obe strane. Duga adresa: dodir raširi polje preko celog reda da se vidi cela; izlazak ga vraća u jedan red. 🤖 AI gore: AI ne čita slike sam — dodir na 🤖 otvori slike kartice, označiš one na kojima je tablica ili guma i dodirneš Pročitaj (kad je u kartici samo jedna slika, čita je odmah). AI pročita gumu (dimenzija, brend, godina — u okvir po oznaci 3PMSF) i tablicu i upiše ih samo u prazna polja, zeleno označeno — proveri, pa Sačuvaj. God. = godina proizvodnje gume (DOT). Dole su 📷 Slikaj i 🖼️ Galerija (slike vozila idu u karticu), zatim Zakaži, Zamena sezone, Otkaži i Sačuvaj. Redom: Ime i prezime | Adresa, Telefon | Mesto (broj gde su gume), Auto | Registracija; zatim žuti okvir ☀️ Letnje i plavi ❄️ Zimske — svaki sa Dimenzija | Brend, a u naslovnom redu okvira Alu / Čelik (felna) i God. (dimenziju kucaš samo ciframa na brojevnoj tastaturi, npr. 2156517 → 215/65 R17; dodir na Alu ili Čelik označi kvačicom, ponovni dodir skida; bez oznake = bez felne); pa Status (Aktivan, ⚠ Sporno, ✓ Završeno), „Kod nas su: letnje / zimske / ništa“, U hotelu od | Cena mesečno i Napomena. Gore su slike auta, iste kao u terminima: 📷 Slikaj i 🖼️ Galerija dodaju slike direktno u kartici, dodir na sliku otvara pregled (★ profilna, 🗑 briše); sve se čuva dugmetom Sačuvaj. Polja rade kao u terminu: dodir isprazni polje, a stari tekst se vidi osenčen (kucanje ili diktat upisuje novo, drugi dodir vraća stari tekst za ispravku, Backspace u praznom polju = korak nazad u prethodno polje, strelica na tastaturi = sledeće polje). Napomena se otvara preko celog ekrana kao u terminu (↶ ↷ Sačuvaj; nazad čuva samo napomenu, ostale izmene čekaju Sačuvaj). Ispod su finansije: zbir hotel, zamena i ukupno (Ukupno istaknuto tamno, na tamnijoj traci); redovi su po sezonama (traka sa nazivom sezone i zbirom; zima plavo, leto žuto, po datumu reda), i svaki red kao polja Datum, Hotel, Zamena i Napomena — dodir na polje i menjaš direktno, zbir se odmah preračuna; ＋ Dodaj red (gore, ispod zbira) dodaje nov red na vrh (korak nazad dok je prazan = odustaneš od reda); svaki red je svoja pločica, traka sezone sa zbirom je samo na prvoj pločici te sezone. Brisanje: dugi pritisak na red → označavanje (dodir označava još redova, Označi sve; ✕ ili nazad prekida), dole 🗑 Obriši označeno → potvrda; ↶ vraća, a na Sačuvaj obrisani redovi idu u korpu (Podešavanja → Korpa → Vrati ih vraća u karticu). Red sa oznakom „📅 iz termina“ je završen termin, trajno upisan u karticu: izmena tu menja i taj termin (iznos = hotel + zamena) i obrnuto. Hotel je trajna evidencija: brisanje termina (i iz Završenog ili korpe) NE briše red u hotelu — red se briše samo ovde, i tada na Sačuvaj i njegov termin iz Završenog ide u korpu zajedno sa redom. Jedino kad termin vratiš iz Završenog u zakazane (greškom označen kao urađen), njegov red sam nestaje. Dole: 📅 Zakaži (kartica se sačuva, pa kalendar i sat, pa nov termin sa podacima kartice — upisuje se na Sačuvaj), Zamena sezone (letnje ↔ zimske; red u finansije upisuješ sam), Otkaži, Sačuvaj.' },
     { t:'Termin hotel klijenta', c:'Na kartici na početnom ekranu pored imena piše 🏨 i broj (⚠ ako je sporno). U terminu je traka „Hotel br. … · kod nas: …“ — dodir otvara hotel karticu. Iznos je podeljen: Zamena + Hotel = Ukupno; Hotel se sam predloži (meseci od prošle zamene × cena), a možeš ga promeniti. Kad termin prevučeš u Završeno, klijent prelazi u „zamenjeno ove sezone“, a kod nas se okrene (posle zimske zamene: letnje). Ako termin vratiš iz Završenog, vrati se i to.' },
     { t:'Nesačuvana izmena', c:'Ako u terminu nešto promeniš pa ga zatvoriš bez čuvanja (✕, Otkaži, dodir van ili korak nazad), aplikacija pita „Sačuvati izmene?“: Sačuvaj čuva, Otkaži izmene zatvara termin bez promene. Dodir van prozora ili korak nazad vraća u termin.' },
