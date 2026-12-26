@@ -37,9 +37,9 @@ final class KarticaPoziva {
         return t;
     }
 
-    static void pokazi(Context c0, JSONObject o) {
+    static String pokazi(Context c0, JSONObject o) {   /* v119: vraća ishod za dnevnik */
         Context c = c0.getApplicationContext();
-        if (!dozvoljeno(c)) return;
+        if (!dozvoljeno(c)) return "nema dozvole Prikaz preko drugih aplikacija";
         skloni(c);
         try {
             WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
@@ -96,7 +96,8 @@ final class KarticaPoziva {
             okvir.setPadding(m, 0, m, 0);
             wm.addView(okvir, lp);
             pogled = okvir;
-        } catch (Exception e) { pogled = null; }
+            return "prikazana";
+        } catch (Throwable e) { pogled = null; return "GREŠKA " + e; }
     }
 
     static void skloni(Context c0) {

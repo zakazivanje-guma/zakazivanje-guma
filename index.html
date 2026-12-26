@@ -4482,7 +4482,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 118; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 119; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -6095,6 +6095,24 @@ function zgPozivTap(){
     else showConfirm('Bez dozvole za pozive i obaveštenja „Ko zove“ ne može da radi. Dozvole se uključuju u podešavanjima telefona: Zakazivanje → Dozvole.', ()=>{ if(window.ZG_PRECICA) window.ZG_PRECICA.dozvole().catch(()=>{}); }, 'Otvori dozvole');
   }).catch(e=>{ logError('poziv', e && e.message || String(e)); showBanner('Uključivanje nije uspelo.'); }).finally(kraj);
 }
+/* v119 PRIVREMENO (Zoran 26.12.: posle v118 nema ni kartice ni obaveštenja): ispis dnevnika iz Android dela + proba bez poziva */
+function ppOsvezi(){
+  const b = document.getElementById('ppBody'); if(!b || !window.ZG_POZIV || !window.ZG_POZIV.dnevnik) return;
+  window.ZG_POZIV.dnevnik().then(r=>{
+    let l = []; try{ l = JSON.parse(r.dnevnik||'[]'); }catch(e){}
+    const red = (t, ok)=>'<div class="ai-use-row"><span>'+t+'</span><b style="color:'+(ok ? 'var(--green)' : 'var(--coral)')+'">'+(ok ? 'da' : 'NE')+'</b></div>';
+    b.innerHTML = '<div class="settings-card" style="background:var(--bg-card);border:1.5px solid var(--line);border-radius:16px;overflow:hidden;">'+
+      red('Ko zove uključeno', r.ukljuceno)+red('Dozvola za pozive', r.telefon)+red('Dozvola za obaveštenja', r.obavestenja)+red('Dozvola za karticu (preko drugih aplikacija)', r.kartica)+
+      '<div class="ai-use-row"><span>Klijenata u spisku telefona</span><b>'+(r.spisak >= 0 ? r.spisak : '?')+'</b></div></div>'+
+      '<div class="modal-actions" style="margin:14px 0;"><button class="cancel-btn" onclick="ppOsvezi()">Osveži</button><button class="save-btn" onclick="ppProbaj()">Probaj bez poziva</button></div>'+
+      '<div class="field"><label>Poslednji koraci (najnoviji gore)</label></div>'+
+      (l.length ? l.map(x=>'<div class="ai-last" style="background:var(--bg-card);border:1px solid var(--line);border-radius:10px;margin-bottom:6px;">'+escapeHtml(x)+'</div>').join('') : '<div class="field-hint">Još ništa nije zapisano — nijedan poziv nije stigao do aplikacije.</div>');
+  }).catch(e=>{ b.innerHTML = '<div class="field-hint">Provera ne radi: '+escapeHtml(e && e.message || String(e))+'</div>'; });
+}
+function ppProbaj(){
+  const p = window.ZG_POZIV.prviBroj(); if(!p){ showBanner('Nema klijenta sa brojem telefona.'); return; }
+  window.ZG_POZIV.probaj(p.broj).then(()=>{ showNote('Proba: '+p.ime+' — kartica i obaveštenje treba sada da se vide (kartica 15 s).'); setTimeout(ppOsvezi, 800); }).catch(e=>showBanner('Proba nije uspela: '+(e && e.message || e)));
+}
 function zgKalendarUskoro(){ showBanner('Google kalendar u Android aplikaciji stiže u sledećem koraku (kalendar telefona). Do tada termini iz Android aplikacije ne idu u Google kalendar.', 'info'); }
 function applyTheme(id){
   const th = THEMES.find(x=>x.id===id) || THEMES.find(x=>x.id==='klasicna');
@@ -6173,6 +6191,7 @@ function renderSettingsTiles(){
     settingsTile('💾','Rezervna kopija', last ? 'Poslednja: '+lastBackupDisplay() : 'Još nije napravljena','openSettingsSub(\'backup\')')+
     (window.ZG_PRECICA ? settingsTile('📌','Prečica na početnom ekranu','Kasa jednim dodirom','zgPrecicaKasa()') : '')+   /* v110 (Zoran 17.12.): samo Android aplikacija */
     (window.ZG_POZIV ? settingsTile('📞','Ko zove', zgPozivSubTx(),'zgPozivTap()').replace('class="tile-sub"','class="tile-sub" id="pozivSub"'+(zgPozivOn && !zgPozivKart ? ' style="color:var(--coral)"' : '')) : '')+   /* v114 (Zoran 17.12., korak B): samo Android */
+    (window.ZG_POZIV && window.ZG_POZIV.dnevnik ? settingsTile('🧪','Ko zove — provera','Privremeno: šta se desilo kod poslednjih poziva','openSettingsSub(\'pozivProvera\')') : '')+   /* v119 privremeno, dok se ne nađe uzrok */
     ((window.ZG_NATIVE && !window.ZG_KAL) ? settingsTile('📅','Google kalendar','U Android aplikaciji stiže uskoro','zgKalendarUskoro()')   /* stariji APK bez dodatka Kalendar */
       : settingsTile('📅','Google kalendar', calTileSub(),'openSettingsSub(\'cal\')'))+   /* v115: Android = kalendar telefona (ZG_KAL) */
     settingsTile('✨','AI obrada', aiTileSub(),'openSettingsSub(\'apikey\')')+   /* v116: kao Arhiva (ključ u 3 koraka, model, trošak) */
@@ -6243,6 +6262,8 @@ function openSettingsSub(key){
   } else if(key==='apikey'){
     title='AI obrada'; aiMode = '';
     body='<div id="aiBody">'+aiScreenHtml()+'</div>';
+  } else if(key==='pozivProvera'){
+    title='Ko zove — provera'; body='<div id="ppBody"><div class="field-hint">Čitam…</div></div>'; setTimeout(ppOsvezi, 0);
   } else return;
   setSettingsView(title, body);
   if(key==='backup') refreshBackupDirRow();

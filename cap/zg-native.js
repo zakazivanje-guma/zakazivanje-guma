@@ -216,6 +216,9 @@
       ukljuci: function(){ return Pz.ukljuci().then(function(r){ pzOn = !!(r && r.ukljuceno); if(pzOn) posalji(); return r || {}; }); },
       iskljuci: function(){ return Pz.iskljuci().then(function(r){ pzOn = false; return r || {}; }); },
       dozvolaKartica: function(){ return Pz.dozvolaKartica(); },   /* v118: Prikaz preko drugih aplikacija */
+      dnevnik: function(){ return Pz.dnevnik(); },   /* v119 privremeno */
+      probaj: function(broj){ return Pz.probaj({ broj: broj }); },
+      prviBroj: function(){ var m = spisak(), k = Object.keys(m); return k.length ? { broj: '0' + k[0], ime: m[k[0]].n } : null; },
       spisak: spisak
     };
     var origSet = Storage.prototype.setItem;
