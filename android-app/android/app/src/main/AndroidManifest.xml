@@ -27,6 +27,10 @@
 
         </activity>
 
+        <!-- v122: dodir na karticu poziva na zaključanom telefonu → traži otključavanje, pa otvara klijenta -->
+        <activity android:name=".OtkljucajActivity" android:exported="false" android:showWhenLocked="true" android:excludeFromRecents="true"
+            android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- v114 korak B „Ko zove“: dolazni poziv (PHONE_STATE, izuzet od ograničenja) → obaveštenje sa klijentom -->
         <receiver android:name=".PozivPrijemnik" android:exported="true">
             <intent-filter>
