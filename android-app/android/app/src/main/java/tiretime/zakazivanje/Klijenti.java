@@ -42,6 +42,14 @@ final class Klijenti {
         nm.createNotificationChannel(ch);
     }
 
+    /* otvara klijenta u aplikaciji (…?poziv=t:ID | h:ID | q:ime → zg-native.js otvoriKlijenta); isto za obaveštenje i karticu poziva */
+    static Intent namera(Context c, String sta) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(PrecicaPlugin.ADRESA.replace("?kasa=1", "?poziv=" + Uri.encode(sta))));
+        i.setClass(c, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return i;
+    }
+
     static void pozvao(Context c, String broj) {
         SharedPreferences sp = sp(c);
         if (!sp.getBoolean(UKLJ, false)) return;
@@ -55,10 +63,7 @@ final class Klijenti {
             JSONArray l = o.optJSONArray("l");
             StringBuilder tekst = new StringBuilder();
             if (l != null) for (int i = 0; i < l.length(); i++) { if (tekst.length() > 0) tekst.append('\n'); tekst.append(l.optString(i)); }
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(PrecicaPlugin.ADRESA.replace("?kasa=1", "?poziv=" + Uri.encode(o.optString("o")))));
-            i.setClass(c, MainActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            PendingIntent pi = PendingIntent.getActivity(c, 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent pi = PendingIntent.getActivity(c, 1, namera(c, o.optString("o")), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             String prvi = l != null && l.length() > 0 ? l.optString(0) : "";
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, KANAL)
                 .setSmallIcon(R.drawable.ic_stat_poziv)

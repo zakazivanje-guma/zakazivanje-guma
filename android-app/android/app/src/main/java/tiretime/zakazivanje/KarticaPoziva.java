@@ -1,6 +1,8 @@
 package tiretime.zakazivanje;
 
+import android.app.KeyguardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -70,9 +72,19 @@ final class KarticaPoziva {
             zb.setCornerRadius(dp(c, 999));
             znak.setBackground(zb);
             znak.setPadding(dp(c, 10), dp(c, 4), dp(c, 10), dp(c, 4));
-            LinearLayout.LayoutParams zp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams zp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             zp.topMargin = dp(c, 10);
-            k.addView(znak, zp);
+            /* v122 (Zoran 27.12. „to je to“): dodir bilo gde na karticu (osim ✕) otvara klijenta u aplikaciji, razgovor traje dalje */
+            LinearLayout dno = new LinearLayout(c);
+            dno.setOrientation(LinearLayout.HORIZONTAL);
+            dno.setGravity(Gravity.CENTER_VERTICAL);
+            dno.addView(znak, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            TextView ot = tekst(c, "Otvori karticu ›", 15, Color.parseColor("#2F4A3C"), true);
+            ot.setGravity(Gravity.END);
+            dno.addView(ot, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            k.addView(dno, zp);
+            final String sta = o.optString("o");
+            k.setOnClickListener(v -> otvori(c, sta));
             okvir.addView(k, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
             TextView x = tekst(c, "✕", 18, Color.parseColor("#4A4A4A"), false);
             x.setGravity(Gravity.CENTER);
@@ -100,6 +112,25 @@ final class KarticaPoziva {
             wm.addView(okvir, lp);
             pogled = okvir;
         } catch (Throwable e) { pogled = null; }
+    }
+
+    /* Otključan → odmah aplikacija (pokretanje iz pozadine je dozvoljeno uz SYSTEM_ALERT_WINDOW — developer.android.com
+       „background-starts“). Zaključan → OtkljucajActivity traži otključavanje, pa otvara; podaci klijenata se bez toga ne prikazuju. */
+    private static void otvori(Context c, String sta) {
+        try {
+            KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && km != null && km.isKeyguardLocked()) {
+                Intent i = new Intent(c, OtkljucajActivity.class);
+                i.putExtra("sta", sta);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                c.startActivity(i);   /* kartica ostaje dok se telefon ne otključa */
+                return;
+            }
+            c.startActivity(Klijenti.namera(c, sta));
+            skloni(c);
+        } catch (Throwable e) {
+            android.widget.Toast.makeText(c, "Kartica se nije otvorila: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     static void skloni(Context c0) {
