@@ -38,7 +38,7 @@ final class Klijenti {
             JSONArray a = new JSONArray(sp.getString("dnevnik", "[]"));
             JSONArray b = new JSONArray();
             b.put(new java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + t);
-            for (int i = 0; i < a.length() && b.length() < 20; i++) b.put(a.getString(i));
+            for (int i = 0; i < a.length() && b.length() < 40; i++) b.put(a.getString(i));
             sp.edit().putString("dnevnik", b.toString()).apply();
         } catch (Exception e) { }
     }
@@ -53,6 +53,19 @@ final class Klijenti {
         ch.setDescription("Ime klijenta, auto, termin i hotel kad zove poznat broj");
         ch.setSound(null, null);   // telefon već zvoni
         nm.createNotificationChannel(ch);
+    }
+
+    /* v120 PRIVREMENO: da li telefon zaista drži naše obaveštenje (NotificationManager.getActiveNotifications) i koliko je kanal važan */
+    static String stanjeObav(Context c) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            boolean ima = false;
+            for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == OBAV_ID) ima = true;
+            String v = "?";
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(KANAL) != null) v = "" + nm.getNotificationChannel(KANAL).getImportance();
+            boolean zak = ((android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked();
+            return "obaveštenje " + (ima ? "POSTOJI" : "NE POSTOJI") + ", važnost " + v + (zak ? ", zaključan" : ", otključan");
+        } catch (Throwable e) { return "GREŠKA " + e; }
     }
 
     static void pozvao(Context c, String broj) {
@@ -86,6 +99,8 @@ final class Klijenti {
             zapis(c, "obaveštenja dozvoljena: " + NotificationManagerCompat.from(c).areNotificationsEnabled());
             NotificationManagerCompat.from(c).notify(OBAV_ID, b.build());
             zapis(c, "obaveštenje poslato");
+            final Context a = c.getApplicationContext();
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> zapis(a, "posle 2 s: " + stanjeObav(a)), 2000);   /* v120 privremeno */
         } catch (SecurityException e) {
             zapis(c, "obaveštenje: nema dozvole");
         } catch (Throwable e) {
