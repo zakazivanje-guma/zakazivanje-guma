@@ -77,27 +77,7 @@ public class PozivPlugin extends Plugin {
         } catch (Exception e) { call.reject("KARTICA: " + e.getMessage()); }
     }
 
-    /* v119 privremeno: dnevnik koraka „Ko zove“ */
-    @PluginMethod
-    public void dnevnik(PluginCall call) {
-        JSObject r = new JSObject();
-        r.put("dnevnik", Klijenti.sp(getContext()).getString("dnevnik", "[]"));
-        r.put("kartica", KarticaPoziva.dozvoljeno(getContext()));
-        r.put("obavestenja", androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
-        r.put("telefon", getPermissionState("poziv") == PermissionState.GRANTED);
-        r.put("ukljuceno", Klijenti.sp(getContext()).getBoolean(Klijenti.UKLJ, false));
-        try { r.put("spisak", new org.json.JSONObject(Klijenti.sp(getContext()).getString(Klijenti.SPISAK, "{}")).length()); } catch (Exception e) { r.put("spisak", -1); }
-        call.resolve(r);
-    }
-
-    @PluginMethod
-    public void probaj(PluginCall call) {   /* „Probaj“: isto obaveštenje kao za pravi poziv, za dati broj */
-        final String broj = call.getString("broj", "");
-        getBridge().executeOnMainThread(() -> {   /* prozor kartice samo sa glavne niti */
-            Klijenti.zapis(getContext(), "PROBA iz aplikacije");
-            Klijenti.pozvao(getContext(), broj);
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> KarticaPoziva.skloni(getContext()), 15000);   /* nema kraja poziva → skloni posle 15 s */
-        });
-        call.resolve();
-    }
+    /* v121: obriši dnevnik iz probe (v119–v120) — u njemu su imena onih koji su zvali */
+    @Override
+    public void load() { Klijenti.sp(getContext()).edit().remove("dnevnik").apply(); }
 }

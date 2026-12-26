@@ -30,19 +30,6 @@ final class Klijenti {
         return d;
     }
 
-    /* v119 PRIVREMENO (Zoran 26.12.: posle v118 ništa se ne pojavljuje): dnevnik svakog koraka, poslednjih 20 — vidi se u
-       Podešavanjima → 🧪 Ko zove — provera. Ukloniti kad se uzrok nađe. */
-    static void zapis(Context c, String t) {
-        try {
-            SharedPreferences sp = sp(c);
-            JSONArray a = new JSONArray(sp.getString("dnevnik", "[]"));
-            JSONArray b = new JSONArray();
-            b.put(new java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + t);
-            for (int i = 0; i < a.length() && b.length() < 40; i++) b.put(a.getString(i));
-            sp.edit().putString("dnevnik", b.toString()).apply();
-        } catch (Exception e) { }
-    }
-
     static SharedPreferences sp(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
     static void kanal(Context c) {
@@ -55,28 +42,15 @@ final class Klijenti {
         nm.createNotificationChannel(ch);
     }
 
-    /* v120 PRIVREMENO: da li telefon zaista drži naše obaveštenje (NotificationManager.getActiveNotifications) i koliko je kanal važan */
-    static String stanjeObav(Context c) {
-        try {
-            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            boolean ima = false;
-            for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications()) if (s.getId() == OBAV_ID) ima = true;
-            String v = "?";
-            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(KANAL) != null) v = "" + nm.getNotificationChannel(KANAL).getImportance();
-            boolean zak = ((android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked();
-            return "obaveštenje " + (ima ? "POSTOJI" : "NE POSTOJI") + ", važnost " + v + (zak ? ", zaključan" : ", otključan");
-        } catch (Throwable e) { return "GREŠKA " + e; }
-    }
-
     static void pozvao(Context c, String broj) {
         SharedPreferences sp = sp(c);
-        if (!sp.getBoolean(UKLJ, false)) { zapis(c, "Ko zove je isključeno"); return; }
+        if (!sp.getBoolean(UKLJ, false)) return;
         String k = kljuc(broj);
-        if (k.length() < 6) { zapis(c, "kratak broj"); return; }
+        if (k.length() < 6) return;
         try {
             JSONObject sve = new JSONObject(sp.getString(SPISAK, "{}"));
             JSONObject o = sve.optJSONObject(k);
-            if (o == null) { zapis(c, "nepoznat broj (…" + (k.length() > 3 ? k.substring(k.length() - 3) : k) + ", spisak " + sve.length() + ")"); return; }   // nepoznat broj → ništa
+            if (o == null) return;   // nepoznat broj → ništa
             kanal(c);
             JSONArray l = o.optJSONArray("l");
             StringBuilder tekst = new StringBuilder();
@@ -95,21 +69,16 @@ final class Klijenti {
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setAutoCancel(true)
                 .setContentIntent(pi);
-            zapis(c, "poznat: " + o.optString("n"));
-            zapis(c, "obaveštenja dozvoljena: " + NotificationManagerCompat.from(c).areNotificationsEnabled());
             NotificationManagerCompat.from(c).notify(OBAV_ID, b.build());
-            zapis(c, "obaveštenje poslato");
-            final Context a = c.getApplicationContext();
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> zapis(a, "posle 2 s: " + stanjeObav(a)), 2000);   /* v120 privremeno */
         } catch (SecurityException e) {
-            zapis(c, "obaveštenje: nema dozvole");
+            /* nema dozvole za obaveštenja */
         } catch (Throwable e) {
-            zapis(c, "GREŠKA: " + e);
+            /* oštećen spisak → ništa */
         }
         /* v119: kartica posle obaveštenja i odvojeno — jedno ne sme da spreči drugo */
         try {
             JSONObject o = new JSONObject(sp.getString(SPISAK, "{}")).optJSONObject(k);
-            if (o != null) zapis(c, "kartica: " + KarticaPoziva.pokazi(c, o));
-        } catch (Throwable e) { zapis(c, "kartica GREŠKA: " + e); }
+            if (o != null) KarticaPoziva.pokazi(c, o);
+        } catch (Throwable e) { /* kartica ne sme da obori prijemnik */ }
     }
 }
