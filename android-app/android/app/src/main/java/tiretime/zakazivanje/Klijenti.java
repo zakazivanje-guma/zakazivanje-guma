@@ -69,6 +69,7 @@ final class Klijenti {
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setAutoCancel(true)
                 .setContentIntent(pi);
+            KarticaPoziva.pokazi(c, o);   /* v118: kartica ostaje tokom celog poziva */
             NotificationManagerCompat.from(c).notify(OBAV_ID, b.build());
         } catch (SecurityException e) {
             /* nema dozvole za obaveštenja */
