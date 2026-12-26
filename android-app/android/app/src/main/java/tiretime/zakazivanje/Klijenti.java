@@ -30,6 +30,19 @@ final class Klijenti {
         return d;
     }
 
+    /* v119 PRIVREMENO (Zoran 26.12.: posle v118 ništa se ne pojavljuje): dnevnik svakog koraka, poslednjih 20 — vidi se u
+       Podešavanjima → 🧪 Ko zove — provera. Ukloniti kad se uzrok nađe. */
+    static void zapis(Context c, String t) {
+        try {
+            SharedPreferences sp = sp(c);
+            JSONArray a = new JSONArray(sp.getString("dnevnik", "[]"));
+            JSONArray b = new JSONArray();
+            b.put(new java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + "  " + t);
+            for (int i = 0; i < a.length() && b.length() < 20; i++) b.put(a.getString(i));
+            sp.edit().putString("dnevnik", b.toString()).apply();
+        } catch (Exception e) { }
+    }
+
     static SharedPreferences sp(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
     static void kanal(Context c) {
@@ -44,13 +57,13 @@ final class Klijenti {
 
     static void pozvao(Context c, String broj) {
         SharedPreferences sp = sp(c);
-        if (!sp.getBoolean(UKLJ, false)) return;
+        if (!sp.getBoolean(UKLJ, false)) { zapis(c, "Ko zove je isključeno"); return; }
         String k = kljuc(broj);
-        if (k.length() < 6) return;
+        if (k.length() < 6) { zapis(c, "kratak broj"); return; }
         try {
             JSONObject sve = new JSONObject(sp.getString(SPISAK, "{}"));
             JSONObject o = sve.optJSONObject(k);
-            if (o == null) return;   // nepoznat broj → ništa
+            if (o == null) { zapis(c, "nepoznat broj (…" + (k.length() > 3 ? k.substring(k.length() - 3) : k) + ", spisak " + sve.length() + ")"); return; }   // nepoznat broj → ništa
             kanal(c);
             JSONArray l = o.optJSONArray("l");
             StringBuilder tekst = new StringBuilder();
@@ -69,12 +82,15 @@ final class Klijenti {
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setAutoCancel(true)
                 .setContentIntent(pi);
-            KarticaPoziva.pokazi(c, o);   /* v118: kartica ostaje tokom celog poziva */
+            zapis(c, "poznat: " + o.optString("n"));
+            zapis(c, "kartica: " + KarticaPoziva.pokazi(c, o));   /* v118: kartica ostaje tokom celog poziva */
+            zapis(c, "obaveštenja dozvoljena: " + NotificationManagerCompat.from(c).areNotificationsEnabled());
             NotificationManagerCompat.from(c).notify(OBAV_ID, b.build());
+            zapis(c, "obaveštenje poslato");
         } catch (SecurityException e) {
-            /* nema dozvole za obaveštenja */
-        } catch (Exception e) {
-            /* oštećen spisak → ništa */
+            zapis(c, "obaveštenje: nema dozvole");
+        } catch (Throwable e) {
+            zapis(c, "GREŠKA: " + e);
         }
     }
 }
