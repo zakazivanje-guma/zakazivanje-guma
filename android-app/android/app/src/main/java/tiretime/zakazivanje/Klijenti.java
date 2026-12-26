@@ -83,7 +83,6 @@ final class Klijenti {
                 .setAutoCancel(true)
                 .setContentIntent(pi);
             zapis(c, "poznat: " + o.optString("n"));
-            zapis(c, "kartica: " + KarticaPoziva.pokazi(c, o));   /* v118: kartica ostaje tokom celog poziva */
             zapis(c, "obaveštenja dozvoljena: " + NotificationManagerCompat.from(c).areNotificationsEnabled());
             NotificationManagerCompat.from(c).notify(OBAV_ID, b.build());
             zapis(c, "obaveštenje poslato");
@@ -92,5 +91,10 @@ final class Klijenti {
         } catch (Throwable e) {
             zapis(c, "GREŠKA: " + e);
         }
+        /* v119: kartica posle obaveštenja i odvojeno — jedno ne sme da spreči drugo */
+        try {
+            JSONObject o = new JSONObject(sp.getString(SPISAK, "{}")).optJSONObject(k);
+            if (o != null) zapis(c, "kartica: " + KarticaPoziva.pokazi(c, o));
+        } catch (Throwable e) { zapis(c, "kartica GREŠKA: " + e); }
     }
 }
