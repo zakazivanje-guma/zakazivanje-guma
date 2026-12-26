@@ -53,7 +53,7 @@ final class KarticaPoziva {
             bg.setCornerRadius(dp(c, 20));
             bg.setStroke(dp(c, 2), Color.parseColor("#2F4A3C"));
             k.setBackground(bg);
-            k.setElevation(dp(c, 10));
+            /* v120: bez senke — prozor je iste veličine kao kartica pa je sekao senku (sivi uglovi) */
             k.addView(tekst(c, "Zakazivanje · ko zove", 12.5f, Color.parseColor("#6B6450"), false));
             TextView ime = tekst(c, o.optString("n"), 21, Color.parseColor("#1F3A2E"), true);
             ime.setPadding(0, dp(c, 6), dp(c, 40), dp(c, 2));
@@ -88,7 +88,10 @@ final class KarticaPoziva {
             int tip = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, tip,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                /* v120 (Zoran 26.12.: na zaključanom se ne vidi): FLAG_SHOW_WHEN_LOCKED — bez nje sistem krije prozor dok je telefon
+                   zaključan i kad je ekran poziva preko zaključanog (AOSP DisplayPolicy.shouldBeHiddenByKeyguard, WindowState.canShowWhenLocked).
+                   Zastarela je za Activity; za prozor bez Activity-ja jedina postoji. */
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
                 PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP;
             lp.y = (int) (c.getResources().getDisplayMetrics().heightPixels * 0.22f);   /* ispod broja na ekranu poziva, iznad dugmadi */
