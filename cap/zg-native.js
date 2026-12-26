@@ -215,6 +215,7 @@
       stanje: function(){ return Pz.stanje().then(function(r){ pzOn = !!(r && r.ukljuceno); return r || {}; }); },
       ukljuci: function(){ return Pz.ukljuci().then(function(r){ pzOn = !!(r && r.ukljuceno); if(pzOn) posalji(); return r || {}; }); },
       iskljuci: function(){ return Pz.iskljuci().then(function(r){ pzOn = false; return r || {}; }); },
+      dozvolaKartica: function(){ return Pz.dozvolaKartica(); },   /* v118: Prikaz preko drugih aplikacija */
       spisak: spisak
     };
     var origSet = Storage.prototype.setItem;

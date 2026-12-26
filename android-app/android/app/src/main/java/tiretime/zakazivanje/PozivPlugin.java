@@ -1,7 +1,10 @@
 package tiretime.zakazivanje;
 
 import android.Manifest;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -28,6 +31,7 @@ public class PozivPlugin extends Plugin {
         r.put("ukljuceno", Klijenti.sp(getContext()).getBoolean(Klijenti.UKLJ, false) && imaDozvole());
         r.put("dozvole", imaDozvole());
         r.put("proizvodjac", Build.MANUFACTURER);
+        r.put("kartica", KarticaPoziva.dozvoljeno(getContext()));   /* v118: „Prikaz preko drugih aplikacija“ */
         return r;
     }
 
@@ -60,6 +64,17 @@ public class PozivPlugin extends Plugin {
         JSObject m = call.getObject("mapa", new JSObject());
         Klijenti.sp(getContext()).edit().putString(Klijenti.SPISAK, m.toString()).apply();
         call.resolve();
+    }
+
+    /* v118: ekran „Prikaz preko drugih aplikacija“ za Zakazivanje (Settings.ACTION_MANAGE_OVERLAY_PERMISSION) */
+    @PluginMethod
+    public void dozvolaKartica(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().startActivity(i);
+            call.resolve();
+        } catch (Exception e) { call.reject("KARTICA: " + e.getMessage()); }
     }
 
     @PluginMethod
