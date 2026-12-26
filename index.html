@@ -1165,6 +1165,14 @@ html.ks-bez-br .ks-ik .br{ display:none; }
 .ks .ks-hl .modal-close-x{ flex:none; margin:0; }
 .ks .ks-head{ align-items:stretch; } .ks .ks-hl{ align-self:stretch; align-items:center; }
 .ks .ks-head .ks-pred{ height:auto; align-self:stretch; border-radius:14px; padding:0 12px; font-size:calc(14.5px * var(--fs,1)); white-space:nowrap; }   /* v85: iste visine i zaobljenja kao UKUPNO */
+/* v123 (Zoran 27.12., izbor B): ✕ i „Kasa“ u zajedničkom polju sa dvostrukim zlatnim okvirom (kao Dodaj na početnom); ✕ se dodiruje celom visinom */
+.ks .ks-hl{ gap:6px; } .ks .ks-head .ks-pred{ padding:0 9px; font-size:14px; }
+.ks .ks-kz{ flex:1 1 auto; min-width:0; align-self:stretch; display:flex; align-items:center; border-radius:14px; box-sizing:border-box; padding-right:9px; background:var(--bg-card); border:1.5px solid var(--amber);
+  box-shadow:inset 0 0 0 2.5px var(--bg-card), inset 0 0 0 3.5px var(--amber-line, var(--amber)), 0 2px 7px rgba(0,0,0,.16); }
+.ks .ks-kz .modal-close-x{ position:relative; top:0; right:0; align-self:stretch; width:34px; height:auto; border:none; border-radius:0; background:none; box-shadow:none; color:var(--amber); font-size:14px; }
+.ks .ks-kz .modal-close-x::after{ content:''; position:absolute; right:0; top:50%; height:26px; margin-top:-13px; border-right:1px solid var(--amber-line, var(--line)); }
+.ks .ks-kz h2{ margin:0; padding:0 0 0 7px; font-size:18px; line-height:1.1; }
+@media (max-width:389px){ .ks .ks-head .ks-hl{ flex:0 0 auto; } .ks .ks-head .ks-sum{ flex:1 1 0; padding:6px 9px; } .ks .ks-head .ks-sum b{ font-size:22px; } .ks .ks-kz h2{ font-size:17px; } }
 .ks .ks-head .ks-sum{ flex:1 1 50%; min-width:0; border-radius:14px; padding:6px 12px; flex-direction:column; align-items:flex-end; justify-content:center; gap:0; }
 .ks .ks-head .ks-sum small{ font-size:calc(11px * var(--fs,1)); line-height:1.2; } .ks .ks-head .ks-sum b{ font-size:calc(26px * var(--fs,1)); line-height:1.1; }
 .ks .ks-day{ margin:0 4px 8px; font-size:calc(13.5px * var(--fs,1)); line-height:calc(18px * var(--fs,1)); font-weight:700; color:var(--text-dim); }   /* v88: razmak = razmak pločica (8 px) */
@@ -4530,7 +4538,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 122; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 123; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -6565,7 +6573,7 @@ function openKasa(){
   /* v79 (Zoran 28.11.): Predato odmaknuto od ✕ — u red ispod zbira, desno (zabuna pri zatvaranju) */
   /* v81 (Zoran 28.11.): prvi red = ✕ levo u ćošku · Kasa · ✓ Predato | desna polovina: ukupan iznos */
   b.innerHTML = '<div class="modal form-full zf ks"><div class="ff-head ks-head">'+
-    '<div class="ks-hl"><button class="modal-close-x" onclick="closeKasa()" aria-label="Zatvori">✕</button><h2 class="serif">Kasa</h2>'+
+    '<div class="ks-hl"><div class="ks-kz"><button class="modal-close-x" onclick="closeKasa()" aria-label="Zatvori">✕</button><h2 class="serif">Kasa</h2></div>'+   /* v123 */
     '<button type="button" class="ks-pred" id="ksDone" onclick="kasaPredato()">✓ Predato</button></div>'+
     '<div class="ks-sum"><small>UKUPNO</small><b id="ksSum">0</b></div></div>'+
     '<div class="ks-top"><div class="ks-ik"><button type="button" class="ks-pr" onmousedown="event.preventDefault()" onclick="kasaPredOpen()"><span class="bx">'+HI('<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 9h6M9 13h6"/>',26)+'</span><span class="nm">Saldo</span></button>'+
