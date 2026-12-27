@@ -1127,6 +1127,20 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .oz-sw.off{ background:var(--line); color:var(--text-dim); }
 .nz, .pz .nz{ display:inline-block; font-size:calc(13px * var(--fs,1)); font-weight:700; border-radius:7px; padding:2px 9px; background:var(--bg-elevated); border:1px solid var(--line); color:var(--text); }
 .pz{ display:inline-block; margin:0 10px 6px 0; white-space:nowrap; }
+/* v124 Saldo za period */
+.kp-ch{ position:relative; display:flex; gap:7px; overflow-x:auto; margin:0 -14px 10px; padding:0 14px; scrollbar-width:none; } .kp-ch::-webkit-scrollbar{ display:none; }
+.kp-ch button{ flex:none; padding:10px 13px; border-radius:12px; border:1px solid var(--line); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:calc(14px * var(--fs,1)); font-weight:600; cursor:pointer; }
+.kp-ch button.on{ background:var(--green-deep); border-color:var(--green-deep); color:var(--on-accent); }
+.kp-od{ margin-bottom:10px; }
+.kp-sum{ background:var(--bg-card); border:1.5px solid var(--amber); border-radius:16px; padding:14px 16px 8px; margin-bottom:14px; color:var(--text); box-shadow:inset 0 0 0 2.5px var(--bg-card), inset 0 0 0 3.5px var(--amber-line, var(--amber)), 0 2px 7px rgba(0,0,0,.14); }
+.kp-sum .u{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:2px 10px; padding-bottom:10px; }
+.kp-sum .u div b{ display:block; font-size:calc(16px * var(--fs,1)); } .kp-sum .u div span{ font-size:calc(13px * var(--fs,1)); color:var(--text-dim); }
+.kp-sum .u > b{ font-size:calc(29px * var(--fsm,1)); font-weight:800; letter-spacing:-.5px; margin-left:auto; }
+.kp-sum .r{ display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); } .kp-sum .r .nz{ font-size:calc(15px * var(--fs,1)); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.kp-sum .r .c{ margin-left:auto; flex:none; font-size:calc(13.5px * var(--fs,1)); color:var(--text-dim); } .kp-sum .r b{ flex:none; min-width:calc(82px * var(--fs,1)); text-align:right; font-size:calc(18px * var(--fs,1)); font-weight:800; }
+.kp-sum .k{ border-top:1px solid var(--line); padding:9px 0 5px; font-size:calc(13px * var(--fs,1)); color:var(--text-dim); }
+.kp-h{ margin:0 4px 8px; font-size:calc(13px * var(--fs,1)); font-weight:700; color:var(--text-dim); }
+.kp-deo{ margin-top:6px; font-size:calc(13px * var(--fs,1)); font-weight:700; color:var(--text-dim); }
 .kp-it{ position:relative; z-index:1; touch-action:pan-y; background:var(--bg-card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:0 0 10px; }
 .kp-it .t{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
 .kp-it .d{ font-size:calc(14px * var(--fs,1)); color:var(--text-dim); } .kp-it .u{ font-size:calc(20px * var(--fs,1)); font-weight:800; color:var(--text); }
@@ -4538,7 +4552,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 123; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 124; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -6423,23 +6437,60 @@ function kasaOzZbirovi(L){
 function kasaZbHtml(z){ return z.map(e=>'<span class="pz"><span class="nz">'+escapeHtml(e[0])+'</span> <b>'+kasaNum(e[1])+'</b> ('+e[2]+')</span>').join(''); }
 function kasaPredOpen(){
   if(document.getElementById('kpBackdrop')) return;
-  loadKasaPred();
+  loadKasaPred(); kpPer = 'mesec'; kpOd = kpDo = '';
   const ae = document.activeElement; if(ae && ae.blur) ae.blur();
   const b = document.createElement('div'); b.className = 'modal-backdrop'; b.id = 'kpBackdrop';
   b.innerHTML = '<div class="modal form-full zf kp"><div class="ff-head"><h2 class="serif">📒 Saldo</h2><button class="modal-close-x" onclick="closeOverlay(kasaPredFn)" aria-label="Zatvori">✕</button></div>'+
-    '<div class="ff-body"><div id="kpList"></div><div class="field-hint" style="margin:6px 2px 0;">Svaka ✓ Predato sa zbirom po oznakama. Čuva se trajno i ulazi u rezervnu kopiju. Prevuci ulevo = izbriši.</div></div></div>';
+    '<div class="ff-body"><div id="kpList"></div><div class="field-hint" style="margin:6px 2px 0;">Naplata sa dve oznake ulazi u oba zbira. Predaje se čuvaju trajno i ulaze u rezervnu kopiju. Prevuci predaju ulevo = izbriši.</div></div></div>';
   document.body.appendChild(b);
   kasaPredList();
   kasaPredFn = ()=>{ const x = document.getElementById('kpBackdrop'); if(x) x.remove(); kasaPredFn = null; };
   pushOverlay(kasaPredFn);
 }
+/* v124 (Zoran 27.12. „to je to“): SALDO ZA PERIOD — koliko je naplaćeno po oznakama. Broji se dan NAPLATE: predaje od v124 nose
+   d:[{d, uk, n, oz}] (zbir po danu); starije imaju samo zbir cele predaje → računaju se po danu predaje. Ulazi i ono što je još u
+   kasi. Naplata sa dve oznake ulazi u oba zbira (ukupno samo jednom). Oznake istog naziva (ozKey) se spajaju. */
+let kpPer = 'mesec', kpOd = '', kpDo = '';
+const KP_PER = [['danas','Danas'],['nedelja','Ova nedelja'],['mesec','Ovaj mesec'],['prosli','Prošli mesec'],['oddo','Od – do'],['godina','Ova godina'],['sve','Sve']];
+const KP_MES = ['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'];
+function kpDan(v){ const d = new Date(v); return isNaN(d) ? '' : d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function kasaPoDanu(L){ const m = new Map(); L.forEach(r=>{ const k = kpDan(r.vreme); if(!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m.keys()].sort().map(k=>{ const R = m.get(k); return { d:k, uk:kasaSum(R), n:R.length, oz:kasaOzZbirovi(R) }; }); }
+function kpDelovi(p){ return Array.isArray(p.d) && p.d.length ? p.d : [{ d:kpDan(p.vreme), uk:p.uk, n:p.n, oz:p.oz }]; }
+function kpGranice(){ const n = new Date(), Y = n.getFullYear(), M = n.getMonth(), D = n.getDate(), f = (y,m,d)=>kpDan(new Date(y,m,d)), dm = x=>dmyFromISO(x);
+  if(kpPer==='danas') return { a:f(Y,M,D), b:f(Y,M,D), t:'Danas' };
+  if(kpPer==='nedelja'){ const w = (n.getDay()+6)%7; return { a:f(Y,M,D-w), b:f(Y,M,D-w+6), t:'Ova nedelja' }; }
+  if(kpPer==='mesec') return { a:f(Y,M,1), b:f(Y,M+1,0), t:KP_MES[M]+' '+Y };
+  if(kpPer==='prosli'){ const x = new Date(Y,M-1,1); return { a:kpDan(x), b:f(Y,M,0), t:KP_MES[x.getMonth()]+' '+x.getFullYear() }; }
+  if(kpPer==='godina') return { a:Y+'-01-01', b:Y+'-12-31', t:String(Y)+'.' };
+  if(kpPer==='oddo'){ let a = kpOd, b = kpDo; if(a && b && a > b) [a, b] = [b, a]; return { a, b, t: a===b ? dm(a) : dm(a)+' – '+dm(b) }; }
+  return { a:'', b:'9999', t:'Sve' }; }
+function kpZbir(){ const g = kpGranice(), m = new Map(), r = { g, uk:0, n:0, kUk:0, kN:0, staro:false, pred:[] };
+  const dodaj = x=>{ r.uk += Number(x.uk)||0; r.n += Number(x.n)||0; (x.oz||[]).forEach(z=>{ const k = ozKey(z[0]), e = m.get(k) || [z[0], 0, 0]; e[1] += Number(z[1])||0; e[2] += Number(z[2])||0; m.set(k, e); }); };
+  const u = d=> d >= g.a && d <= g.b;
+  kasaPred.slice().sort((x,y)=> String(y.vreme).localeCompare(String(x.vreme))).forEach(p=>{ const D = kpDelovi(p), U = D.filter(x=>u(x.d)); if(!U.length) return;
+    U.forEach(dodaj); if(!Array.isArray(p.d)) r.staro = true;
+    r.pred.push({ p, deo: U.length < D.length ? { uk:U.reduce((a,x)=>a+(Number(x.uk)||0),0), n:U.reduce((a,x)=>a+(Number(x.n)||0),0) } : null }); });
+  kasaPoDanu(kasa).filter(x=>u(x.d)).forEach(x=>{ dodaj(x); r.kUk += x.uk; r.kN += x.n; });
+  r.oz = [...m.values()].sort((a,b)=> b[1]-a[1] || String(a[0]).localeCompare(String(b[0]),'sr')); return r; }
+function kpPick(k){ if(k==='oddo' && !kpOd){ const g = kpGranice(); const t = kpDan(new Date()); kpOd = g.a || kpDan(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); kpDo = !g.b || g.b > t ? t : g.b; } kpPer = k; kasaPredList(); }
+function kpDatum(k, v){ if(!v) return; if(k==='od') kpOd = v; else kpDo = v; kasaPredList(); }
 function kasaPredList(){
   const l = document.getElementById('kpList'); if(!l) return;
-  const L = kasaPred.slice().sort((x,y)=> String(y.vreme).localeCompare(String(x.vreme)));
+  const S = kpZbir(), sc = l.querySelector('.kp-ch'), x0 = sc ? sc.scrollLeft : null;
   const dl = iso=>{ const d = new Date(iso); return isNaN(d) ? '' : DANI_V[d.getDay()].slice(0,3)+', '+d.getDate()+'.'+(d.getMonth()+1)+'. '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
-  l.innerHTML = L.length ? L.map(p=>'<div class="kp-it" data-id="'+escapeHtml(p.id)+'"><div class="t"><span class="d">'+escapeHtml(dl(p.vreme))+' · '+p.n+' '+naplataRec(p.n)+'</span><span class="u">'+kasaNum(p.uk)+'</span></div>'+
-      ((p.oz||[]).length ? '<div class="z">'+kasaZbHtml(p.oz)+'</div>' : '')+'</div>').join('')
-    : '<div class="field-hint" style="margin:8px 2px 12px;">Još nema predaja. Posle ✓ Predato ovde ostaje zbir.</div>';
+  l.innerHTML = '<div class="kp-ch" role="group" aria-label="Period">'+KP_PER.map(o=>'<button type="button" class="'+(o[0]===kpPer?'on':'')+'" aria-pressed="'+(o[0]===kpPer)+'" onclick="kpPick(\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>'+
+    (kpPer==='oddo' ? '<div class="zf-row kp-od"><div class="field"><label for="kpOd">Od</label><input type="date" id="kpOd" value="'+kpOd+'" onchange="kpDatum(\'od\', this.value)"></div><div class="field"><label for="kpDo">Do</label><input type="date" id="kpDo" value="'+kpDo+'" onchange="kpDatum(\'do\', this.value)"></div></div>' : '')+
+    '<div class="kp-sum"><div class="u"><div><b>'+escapeHtml(S.g.t)+'</b><span>'+S.n+' '+naplataRec(S.n)+'</span></div><b id="kpUk">'+kasaNum(S.uk)+'</b></div>'+
+      S.oz.map(z=>'<div class="r"><span class="nz">'+escapeHtml(z[0])+'</span><span class="c">'+z[2]+' '+naplataRec(z[2])+'</span><b>'+kasaNum(z[1])+'</b></div>').join('')+
+      (S.kN ? '<div class="k">Od toga još u kasi, nije predato: '+kasaNum(S.kUk)+' ('+S.kN+')</div>' : '')+(!S.n ? '<div class="k">Nema naplata u ovom periodu.</div>' : '')+'</div>'+
+    (S.pred.length ? '<div class="kp-h">Predaje u ovom periodu</div>' : '')+
+    S.pred.map(({p, deo})=>'<div class="kp-it" data-id="'+escapeHtml(p.id)+'"><div class="t"><span class="d">'+escapeHtml(dl(p.vreme))+' · '+p.n+' '+naplataRec(p.n)+'</span><span class="u">'+kasaNum(p.uk)+'</span></div>'+
+      ((p.oz||[]).length ? '<div class="z">'+kasaZbHtml(p.oz)+'</div>' : '')+(deo ? '<div class="kp-deo">U ovom periodu: '+kasaNum(deo.uk)+' ('+deo.n+')</div>' : '')+'</div>').join('')+
+    (S.staro ? '<div class="field-hint" style="margin:2px 2px 8px;">Predaje pre verzije 124 računaju se po danu predaje, a nove po danu naplate.</div>' : '');
+  const c = l.querySelector('.kp-ch'), on = c.querySelector('.on');
+  if(x0 !== null) c.scrollLeft = x0;
+  if(on.offsetLeft < c.scrollLeft + 14 || on.offsetLeft + on.offsetWidth > c.scrollLeft + c.clientWidth - 14 || x0 === null) c.scrollLeft = on.offsetLeft - (c.clientWidth - on.offsetWidth)/2;
   l.querySelectorAll('.kp-it').forEach(t=> swipeToDelete(t, null, false, false, ()=>kasaPredDel(t.dataset.id)));
 }
 function kasaPredDel(id){
@@ -6717,8 +6768,8 @@ function kasaPredato(){
     loadKasaPred();
     const pid = uid('kp');
     if(!kasaToTrash(kasa, true, pid)){ showBanner('Nije uspelo: na telefonu nema mesta za korpu. Isprazni korpu u Podešavanjima pa probaj ponovo.'); return; }
-    const pre = kasa, preP = kasaPred; kasa = [];
-    kasaPred = kasaPred.concat([{ id: pid, vreme: new Date().toISOString(), uk: uk, n: n, oz: z }]);
+    const pre = kasa, preP = kasaPred, kasaZaD = kasa; kasa = [];
+    kasaPred = kasaPred.concat([{ id: pid, vreme: new Date().toISOString(), uk: uk, n: n, oz: z, d: kasaPoDanu(kasaZaD) }]);   /* v124: d = zbir po danu naplate */
     if(!persistKasa()){ kasa = pre; kasaPred = preP; return; }
     if(!persistKasaPred()){ kasaPred = preP; }
     kasaEd = null; kasaDisarm(true); const a = document.getElementById('ksA'), o = document.getElementById('ksO'); if(a){ a.value=''; o.value=''; }
@@ -6945,7 +6996,7 @@ function openHelpScreen(){
     { t:'Telefon i SMS', c:'Na kartici je broj napisan čitljivo (064 123 4567). Dok kucaš broj (u terminu i u hotel kartici), ispod polja se uživo ispisuje podeljen u grupe sa brojem cifara („066 390 00 · 8 cifara“), pa odmah vidiš da li fali ili je višak cifra; kad izađeš iz polja, broj ostaje upisan sa razmacima. U hotel kartici prevuci polje Telefon ulevo — ispod se pojavi zeleno 📞 Pozovi. U terminu: kad je polje prazno, 📞 otvara Telefon na spisku poziva (kopiraš broj, 📋 ga nalepi); kad je broj upisan, 📞 zove klijenta, a 💬 otvara Poruke sa gotovim podsetnikom („Poštovani, podsećamo Vas na termin za zamenu guma sutra u 12:00. Tire Time“) — samo dodirneš Pošalji. Kod završenog, otkazanog ili prošlog termina otvara praznu poruku na broj klijenta. Kad broja nema, 📞 otvara Telefon (da prepišeš broj iz poziva), a 📋 nalepi kopirani broj.' },
     { t:'Hotel za gume', c:'Kvadrat 🏨 Hotel otvara spisak klijenata čije gume čuvaš, po grupama (svaka grupa na svojoj tamnijoj traci; kvadrati i traka sezone gore stoje, pomera se samo spisak): ⚠ Sporno (crveno, npr. nije došao na zamenu), Čekaju zamenu (broj u boji polja vremena) i ✓ Zamenjeno ove sezone (zeleno). Gore su kvadrati kao na početnom ekranu: Novi (nov hotel klijent), Pretraži (otvara polje za pretragu) i Završeno (klijenti čije gume više ne čuvamo, po mesecima; ponovni dodir ili korak nazad vraća spisak) i Excel (ceo hotel u Excel fajl u Preuzimanjima, uređen kao aplikacija: list Hotel po grupama Sporno / Čekaju zamenu / Zamenjeno / Završeno, list Finansije po klijentu sa sezonama u boji i zbirom; fajl deliš iz programa kojim ga otvaraš — Pošalji kao datoteku — ili iz Preuzimanja). Prevuci klijenta udesno → Završeno: ide u Završeno, a njegovo mesto je slobodno. U Završenom prevuci udesno → Vrati u hotel (ako je mesto u međuvremenu zauzeto, otvori se kartica da upišeš novo). Ispod kvadrata piše sezona (zimska 1.10.–kraj februara, letnja 1.3.–30.9.) i koliko je zamenjeno. Broj u kvadratu je mesto gde su gume. Pretraga po imenu, registraciji, dimenziji, brendu, adresi ili broju. Dodavanje: kvadrat Novi → izaberi klijenta iz termina (ili prazna kartica); ili u otvorenom terminu dugme „🏨 U hotel“ na slici; ili dugi pritisak na termin → 🏨 U hotel za gume. Uklanjanje: prevuci klijenta u spisku ulevo → Izbriši (pita pre brisanja) — kartica ide u korpu (Podešavanja → Korpa), odakle se vraća dugmetom Vrati, sa svim podacima i starim redovima.' },
     { t:'Izgled po tvojoj meri', c:'Podešavanja → Veličina fonta (100–125 %, svaka tema pamti svoju), Veličina pločica (3–6 termina na ekranu, visina reda u Kasi i Hotelu) i Raspored ekrana (veličina gornjeg dela, natpisi, koje se ikonice vide na početnom, 4/5/6 ikonica u redu u Kasi, klasičan ili kompaktan unos, na čemu se aplikacija otvara). Promena se vidi odmah, a svaki ekran ima „Vrati na početno“. Kad je bilo šta izmenjeno, u Podešavanjima se pojavi ↩️ Vrati početni izgled: jednim potezom vraća temu, slova, pločice i raspored; podaci se ne diraju. Izgled ulazi u rezervnu kopiju.' },
-    { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod su ikonice Saldo, + Oznaka i zbirovi po oznakama. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. OZNAKE (Račun, Euro, ime radnika…): zelena ikonica + Oznaka (gore, pored ikonice Saldo) otvara spisak — + Nova oznaka, dodir = vidi se / skrivena, prevuci ulevo = izbriši. Vidljive oznake stoje gore sa zbirom i brojem naplata (npr. Račun 10.000 (2)) i to su ujedno prekidači: dodirni naplatu u spisku, pa dodir na oznaku je doda ili skine (odmah se čuva); za novu naplatu dok kucaš iznos isto, a posle upisa se oznake gase. Naplata može imati više oznaka i tada ulazi u svaki taj zbir; UKUPNO se ne menja. Oznake naplate stoje u prvom redu (posle vremena), a opis tada ide u red ispod. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato. ✎ pored oznake = preimenuj (važi i za naplate u kasi; isti naziv kao druga oznaka = spajanje). ✓ Predato u potvrdi pokaže i zbir po oznakama, a zbir ostaje trajno u Saldu (prva ikonica; ulazi u rezervnu kopiju; prevuci ulevo = izbriši; predaja vraćena iz korpe se tu briše). Dug opis: u spisku do 2 reda, a dodir na polje Opis u izmeni pokaže ceo tekst. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju (i oznake).' },
+    { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod su ikonice Saldo, + Oznaka i zbirovi po oznakama. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. OZNAKE (Račun, Euro, ime radnika…): zelena ikonica + Oznaka (gore, pored ikonice Saldo) otvara spisak — + Nova oznaka, dodir = vidi se / skrivena, prevuci ulevo = izbriši. Vidljive oznake stoje gore sa zbirom i brojem naplata (npr. Račun 10.000 (2)) i to su ujedno prekidači: dodirni naplatu u spisku, pa dodir na oznaku je doda ili skine (odmah se čuva); za novu naplatu dok kucaš iznos isto, a posle upisa se oznake gase. Naplata može imati više oznaka i tada ulazi u svaki taj zbir; UKUPNO se ne menja. Oznake naplate stoje u prvom redu (posle vremena), a opis tada ide u red ispod. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato. ✎ pored oznake = preimenuj (važi i za naplate u kasi; isti naziv kao druga oznaka = spajanje). ✓ Predato u potvrdi pokaže i zbir po oznakama, a zbir ostaje trajno u Saldu (prva ikonica; gore biraš period — Danas, Ova nedelja, Ovaj mesec, Prošli mesec, Od – do, Ova godina, Sve — i vidiš ukupno i koliko je naplaćeno po svakoj oznaci, zajedno sa onim što je još u kasi; broji se dan naplate, a kod predaja pre verzije 124 dan predaje; ulazi u rezervnu kopiju; prevuci ulevo = izbriši; predaja vraćena iz korpe se tu briše). Dug opis: u spisku do 2 reda, a dodir na polje Opis u izmeni pokaže ceo tekst. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju (i oznake).' },
     { t:'Android aplikacija', c:'Zakazivanje postoji i kao aplikacija za Android (instalira se iz APK fajla). Izgleda i radi isto, ali njeni podaci su odvojeni od Chrome-a: brisanje podataka sajta u Chrome-u ih ne dira. Prelazak: u Chrome-u Podešavanja → Rezervna kopija - izvezi, pa u aplikaciji Rezervna kopija - uvezi; Gemini ključ se upiše ponovo (ne ide u kopiju). Posle prelaska radi samo u aplikaciji, da se podaci ne razdvoje. Prečica: dug pritisak na ikonicu aplikacije pokazuje Kasa (otvara samo Kasu; ✕ ili korak nazad tada zatvaraju aplikaciju, kao i odlazak na početni ekran telefona); Podešavanja → 📌 Prečica na početnom ekranu stavlja posebnu ikonicu Kasa na početni ekran (telefon pita za potvrdu; na Xiaomi telefonu treba dozvola „Prečice na početnom ekranu“). Google kalendar u aplikaciji upisuje termine u kalendar telefona (Podešavanja → Google kalendar → izbor kalendara → Poveži; bez Google prozora).' },
     { t:'Ko zove (Android)', c:'Podešavanja → 📞 Ko zove → prekidač „Prepoznaj ko zove“ uključuje ili isključuje prepoznavanje klijenta pri dolaznom pozivu (telefon jednom pita za dozvole). Kad zove broj iz termina ili hotela, preko ekrana poziva se pojavi kartica koja ostaje do kraja razgovora (✕ je sklanja; traži dozvolu „Prikaz preko drugih aplikacija“ — ponudi se na istom ekranu; na Xiaomi telefonu uključi i „Autostart u pozadini“, inače ne radi kad je aplikacija zatvorena), a gore i obaveštenje: ime, auto · prečnik · registracija, sledeći termin i iznos, broj hotela i koje gume su kod nas. Dodir na karticu (ili na obaveštenje) otvara klijenta u aplikaciji i dok razgovor traje; na poziv se vraćaš dodirom na oznaku poziva na vrhu ekrana. Ako je telefon zaključan, prvo ga otključaš. Otvara se zakazan termin; ako ga nema — hotel karticu; ako ni nje — poslednji završen termin. Klijent sa više auta: dodir otvara pretragu po imenu. Nepoznat broj: ništa. Na Xiaomi telefonu, ako obaveštenje ne stiže dok je aplikacija zatvorena, uključi za Zakazivanje „Automatsko pokretanje“.' },
     { t:'AI obrada', c:'Podešavanja → ✨ AI obrada. Bez ključa: 3 koraka — Otvori Google AI Studio (u Android aplikaciji otvara se u njoj; ✕ ili Nazad vraća nazad), napravi i kopiraj ključ, pa „Nalepi ključ“: aplikacija sama proveri ključ i uključi AI. Ključ možeš i da upišeš („Već imam ključ“). AI bez ključa sam otvara ovaj ekran. Sa ključem: Proveri, Promeni i Obriši ključ; Model (Gemini 3.5 Flash-Lite — najjeftiniji i brz, ili 3.8 Flash — jači i skuplji); „Ako model ne odgovori“ 3/5/10 s — posle toliko sekundi bez odgovora aplikacija sama pita drugi model, važi prvi odgovor; trošak ovog meseca i ukupno, po vrsti posla (unos termina, tablica, guma, opis slika) i poslednje obrade. Na besplatnom ključu ništa ne košta — iznos pokazuje koliko bi koštalo na plaćenom nivou.' },
