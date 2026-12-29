@@ -60,6 +60,43 @@
     };
   }
 
+  /* 1a) v127 (klon Arhive v293/v442) fascikla za kopiju i kopija koja se pravi sama; stari APK nema dodatak Kopija → stari ekran */
+  if(ima('SacuvajKao') && ima('Kopija')){
+    var Sk = reg('SacuvajKao'), Kp = reg('Kopija'), kpN = 0;
+    window.ZG_KOPIJA = {
+      izaberi: function(){ return Sk.izaberiFasciklu(); },
+      otpusti: function(uri){ return Sk.otpustiFasciklu({ uri: uri }); },
+      jedanFajl: async function(blob, ime, uri, zadrzi){
+        var fn = bezbedno(ime), putanja = 'izvoz/' + Date.now() + '/' + fn;
+        await uKes(blob, putanja);
+        return await Sk.uFasciklu({ putanja: putanja, uri: uri, ime: fn, mime: blob.type || 'application/json', zadrzi: zadrzi || 3 });
+      },
+      sacuvajKao: async function(blob, ime){
+        var fn = bezbedno(ime), putanja = 'izvoz/' + Date.now() + '/' + fn;
+        await uKes(blob, putanja);
+        return await Sk.sacuvaj({ putanja: putanja, ime: fn, mime: blob.type || 'application/json' });
+      },
+      spisak: function(uri){ return Kp.spisak({ uri: uri }); },
+      upisi: async function(blob, uri, ime){
+        var putanja = 'kopija/' + Date.now() + '_' + (++kpN);
+        await uKes(blob, putanja);
+        await Kp.upisi({ uri: uri, putanja: putanja, ime: ime });
+      },
+      citaj: async function(uri, ime, mime){
+        var delovi = [], od = 0;
+        for(;;){
+          var r = await Kp.deo({ uri: uri, ime: ime, od: od });
+          var s = atob(r.podaci || ''), b = new Uint8Array(s.length);
+          for(var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+          delovi.push(b); od += s.length;
+          if(r.kraj || !s.length) break;
+        }
+        return new Blob(delovi, { type: mime || '' });
+      },
+      obrisi: function(uri, imena){ return Kp.obrisi({ uri: uri, imena: imena }); }
+    };
+  }
+
   /* 2) deljenje fajla (Drive, mejl…): WebView nema navigator.share → dodatak Share sa fajlom iz keša */
   if(ima('Share')){
     navigator.canShare = function(d){ return !!(d && d.files && d.files.length); };

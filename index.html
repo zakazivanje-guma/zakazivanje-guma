@@ -417,6 +417,14 @@
   .pz-sw{ flex:none; width:48px; height:28px; border-radius:14px; background:var(--line); position:relative; transition:background .15s; }
   .pz-sw::after{ content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:left .15s; }
   .pz-sw.on{ background:var(--rs-acc, var(--green)); } .pz-sw.on::after{ left:23px; }
+  /* v127 KOPIJA SAMA */
+  .ka-st{ display:flex; align-items:center; gap:12px; padding:14px; margin:0 0 14px; background:var(--bg-card); border:1px solid var(--line); border-radius:16px; }
+  .ka-ic{ flex:none; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font:700 18px sans-serif; color:#fff; background:#8a8a8a; }
+  .ka-ic.ok{ background:#2e9e5b; } .ka-ic.warn{ background:#e8912d; } .ka-ic.err{ background:#c0392b; }
+  .ka-tx{ flex:1; min-width:0; } .ka-tx b{ display:block; font-size:calc(15.5px * var(--fs,1)); color:var(--text); } .ka-tx small{ display:block; font-size:calc(12.5px * var(--fs,1)); color:var(--text-dim); margin-top:3px; line-height:1.4; }
+  .ka-bar{ height:8px; border-radius:5px; background:var(--line); overflow:hidden; margin-top:8px; } .ka-bar i{ display:block; height:100%; background:var(--green); transition:width .3s; }
+  .ka-st .save-btn{ flex:none; width:auto; padding:10px 12px; font-size:calc(13px * var(--fs,1)); }
+  .ka-scr .tile-sub{ white-space:normal; } .ka-raz{ height:8px; }
   .sort-toggle{ display:flex; gap:3px; background:var(--bg-elevated); border-radius:11px; padding:3px; margin:2px 0 8px; }
   .sort-toggle button{ flex:1; border:none; background:transparent; padding:9px 2px; font-size:calc(10px * var(--fs,1)); font-weight:700; color:var(--text-dim); border-radius:9px; cursor:pointer; white-space:nowrap; }
   .sort-toggle button.active{ background:var(--green-deep); color:var(--on-accent); }
@@ -1967,6 +1975,7 @@ async function exportBackup(){
   if(_backupBusy) return;
   _backupBusy = true;
   try{
+    if(kaNative()){ await kaJedanFajl(); return; }   /* v127: Android — u izabranu fasciklu, bez nje „Sačuvaj kao“ */
     const dirOk = backupDirHandle ? await ensureDirPermission(backupDirHandle) : false;
     const blob = new Blob([JSON.stringify(buildBackup(), null, 2)], {type:'application/json'});
     const fileName = 'zakazivanje-kopija-'+todayISO()+'.json';
@@ -1999,6 +2008,7 @@ function handleImportFile(fileInput){
     if(!backup || !Array.isArray(backup.items)){ showBanner('Ovaj fajl ne izgleda kao ispravan bekap.'); return; }
     if(backup.app && backup.app!=='zakazivanje-guma'){ showBanner('Ovo je kopija druge aplikacije ('+backup.app+'), ne Zakazivanja guma.'); return; }
     if(!backup.app && backup.items.length && !backup.items.every(x=>x && x.datum)){ showBanner('Ovo nije kopija Zakazivanja guma (stavke nemaju datum termina).'); return; }
+    if(kaNative()){ kaPitajVrati(backup, backup.exportedAt ? dmyShort(backup.exportedAt.slice(0,10)) : 'nepoznatog datuma', ()=>applyBackup(backup)); return; }   /* v127 */
     const count = backup.items.length;
     const when = backup.exportedAt ? dmyShort(backup.exportedAt.slice(0,10)) : 'nepoznatog datuma';   /* v46: evropski datum */
     showConfirm('Ovo će zameniti trenutne termine sa '+count+' '+terminRec(count)+' iz bekapa od '+when+'. Trenutni podaci će biti izgubljeni. Nastaviti?', ()=>{
@@ -2031,7 +2041,7 @@ function applyBackup(backup){
     applyTheme(getTheme());
   }
   const bi = parseInt(backup.backupIntervalDays);
-  if(bi > 0) setBackupIntervalDays(bi);
+  if(bi > 0 && !kaNative()) setBackupIntervalDays(bi);   /* v127: rok kopije je stvar ovog telefona */
   closeSettings();
   render();
   showBanner('Bekap uspešno uvezen.', 'info');
@@ -2054,6 +2064,7 @@ function lastBackupDisplay(){
   return String(last.getDate()).padStart(2,'0')+'.'+String(last.getMonth()+1).padStart(2,'0')+'.'+last.getFullYear()+'.';
 }
 function backupReminderHtml(){
+  if(kaNative()) return kaTrakaHtml();   /* v127 */
   const last = getLastBackupDate();
   const interval = getBackupIntervalDays();
   let msg = null;
@@ -2074,6 +2085,243 @@ function loadItems(){
   const saved = lsGet('zg:items');
   if(saved && saved.value){ try{ items = JSON.parse(saved.value); }catch(e){} }
   else { persistItems(); }
+}
+/* ================= KOPIJA SAMA (v127, Zoran 30.12.2026. „to je to“; klon Arhive v442/v443) =================
+   Samo Android (dodatak Kopija). U izabranoj fascikli: „Zakazivanje guma“/ spisak-<vreme>-<termina>-<hotel>.json, Slike/<SHA-256>.<ext>.
+   Kad rok istekne (po danima u kalendaru, početno 1), pri otvaranju ili povratku se upiše samo ono čega nema.
+   PRAVILA:
+   - spisak (svi podaci bez slika) se upisuje POSLEDNJI; prekid ostavlja ranije kopije cele. Slika koja se upisuje je u kaPend → iznova;
+   - ime slike = SHA-256 njenog teksta (data:URL) → pri vraćanju se proverava da je slika baš ta i cela (naziv i strelica idu po picKey);
+   - prazna aplikacija ne pravi kopiju; slike iz baze nisu učitane → kopija se NE pravi (inače bi bila bez slika);
+   - briše se samo slika koju ne pominje nijedan sačuvan spisak; spiskovi: poslednja 3 + svi mlađi od 31 dan;
+   - ključevi zg:ka* su samo za ovaj telefon. Pre vraćanja se trenutno stanje sačuva kao nova kopija. */
+let _kaP = null, _kaProg = null, _kaTimer = null, _kaTry = 0, _kaStop = false, kaRestFn = null, slikeP = null;
+const KA_SPISAK = /^spisak-(\d+)-(\d+)-(\d+)\.json$/, KA_SLIKA = /^Slike\/([0-9a-f]{64})\.\w+$/;
+function kaGet(k){ const v = lsGet('zg:ka'+k); return v ? v.value : ''; }
+function kaSet(k, v){ if(v) lsSet('zg:ka'+k, String(v)); else try{ localStorage.removeItem('zg:ka'+k); }catch(e){} }
+function kaNative(){ return window.ZG_KOPIJA || null; }
+function kaDir(){ try{ const o = JSON.parse(kaGet('Dir')||'null'); return o && o.uri ? o : null; }catch(e){ return null; } }
+function kaOn(){ return !!(kaNative() && kaDir() && kaGet('Off') !== '1'); }
+function kaPrazno(){ return !(items.length || hotel.length || kasa.length || kasaPred.length); }
+function kaErrTxt(e){ return e === 'PRAVO' ? 'Fascikla više nije dostupna.' : e === 'MESTO' ? 'Nema dovoljno mesta na telefonu.' : 'Upis u fasciklu nije uspeo.'; }
+function kaGreska(m){ return /PRAVO/.test(m) ? 'PRAVO' : /MESTO|ENOSPC|No space/i.test(m) ? 'MESTO' : 'GRESKA'; }
+function kaDatum(d){ const p = n=>String(n).padStart(2,'0'); return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear(); }
+function kaRok(){ const l = +kaGet('Last') || 0; if(!l) return 0; const d = new Date(l); return new Date(d.getFullYear(), d.getMonth(), d.getDate()+getBackupIntervalDays()).getTime(); }
+function kaTreba(){ if(!kaOn() || kaPrazno()) return false; const l = +kaGet('Last') || 0; return !!kaGet('Err') || !l || l > Date.now() || Date.now() >= kaRok(); }
+function kaSoon(ms){ clearTimeout(_kaTimer); if(kaNative()) _kaTimer = setTimeout(()=>{ if(!_kaStop && kaTreba() && Date.now() - _kaTry > (kaGet('Err') ? 600000 : 0)) kaRun(); }, ms); }
+function kaBoot(){
+  if(!kaNative()) return;
+  if(!kaGet('Rok1')){ setBackupIntervalDays(1); kaSet('Rok1', '1'); }   /* Zoran 30.12.: početni rok 1 dan (jednom; posle važi šta sam upiše) */
+  kaSoon(6000);
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') kaSoon(4000); });
+}
+function kaTrakaHtml(){
+  const er = kaOn() ? kaGet('Err') : '', last = getLastBackupDate(); let msg = '', dug = '';
+  if(er){ msg = 'Kopija nije uspela. '+kaErrTxt(er); dug = er === 'PRAVO' ? 'Izaberi fasciklu' : 'Pokušaj ponovo'; }
+  else if(!kaOn() && !kaPrazno() && (!last || daysSinceBackup(last) >= getBackupIntervalDays())){
+    msg = kaDir() ? 'Prošlo je '+(last ? daysSinceBackup(last)+' '+daniRec(daysSinceBackup(last)) : 'mnogo')+' od poslednje kopije.' : 'Izaberi fasciklu i kopija će se praviti sama.';
+    dug = kaDir() ? 'Napravi kopiju' : 'Izaberi fasciklu';
+  }
+  if(!msg) return '';
+  return '<div class="backup-reminder-row"><span>'+escapeHtml(msg)+'</span><button onclick="'+(er && er !== 'PRAVO' ? 'kaRun()' : dug === 'Napravi kopiju' ? 'exportBackup()' : 'kaIzaberi()')+'">'+dug+'</button></div>';
+}
+function kaRefresh(){ const e = document.getElementById('kaSt'); if(e) e.innerHTML = kaStatusHtml(); }
+function kaRun(){
+  if(_kaP) return _kaP;
+  if(!kaNative() || !kaDir()) return Promise.resolve(false);
+  _kaTry = Date.now(); _kaProg = {n:0, total:0}; kaRefresh();
+  const pre = kaGet('Err');
+  _kaP = (async ()=>{
+    try{
+      const r = await kaKopija();
+      if(r){ kaSet('Last', Date.now()); kaSet('Err', ''); markBackupDone(); }
+      return !!r;
+    }catch(e){
+      const m = String((e && e.message) || e);
+      logError('kopija sama', m.slice(0, 160));
+      kaSet('Err', kaGreska(m));
+      return false;
+    }finally{ _kaP = null; _kaProg = null; if(pre !== kaGet('Err')) render(); kaRefresh(); }
+  })();
+  return _kaP;
+}
+async function kaStanje(uri){
+  const sp = await kaNative().spisak(uri);
+  if(!sp || sp.nemaPrava) throw new Error('PRAVO');
+  const s = {ima:new Map(), spisci:[], slobodno: typeof sp.slobodno === 'number' ? sp.slobodno : -1};
+  (sp.fajlovi || []).forEach(([ime, vel])=>{ s.ima.set(ime, vel); const m = KA_SPISAK.exec(ime); if(m && vel > 0) s.spisci.push({ime, ts:+m[1], n:+m[2], h:+m[3]}); });
+  s.spisci.sort((a, b)=>b.ts - a.ts);
+  return s;
+}
+async function kaSha(tx){ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tx)))).map(b=>b.toString(16).padStart(2, '0')).join(''); }
+function kaUrlBlob(u, mime){ const s = atob(u.slice(u.indexOf(',')+1)), b = new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i] = s.charCodeAt(i); return new Blob([b], {type:mime}); }
+function kaBlobUrl(b){ return new Promise((res, rej)=>{ const r = new FileReader(); r.onload = ()=>res(String(r.result)); r.onerror = ()=>rej(r.error); r.readAsDataURL(b); }); }
+async function kaKopija(){
+  if(!(await slikeP)) throw new Error('slike vozila nisu učitane');
+  if(kaPrazno()) return false;
+  const k = kaNative(), uri = kaDir().uri, b = buildBackup(), voz = b.vozila, nT = items.length, nH = hotel.length;
+  delete b.vozila; const man = JSON.parse(JSON.stringify(b));   /* snimak odmah: izmene tokom upisa idu u sledeću kopiju */
+  const s = await kaStanje(uri), pend = kaGet('Pend'), trebaju = new Set(), posao = []; let bajtova = 0;
+  man.vozila = [];
+  for(const v of voz){
+    const o = {id:v.id, opis:v.opis, sig:v.sig, slike:[]};
+    for(const u of v.slike){
+      const m = /^data:(image\/([\w+.-]+));base64,/.exec(u);
+      if(!m){ o.slike.push(u); continue; }
+      const ime = 'Slike/'+(await kaSha(u))+'.'+(m[2] === 'jpeg' ? 'jpg' : m[2].replace(/\W.*/, '') || 'bin'), c = u.length - m[0].length, vel = c/4*3 - (u.endsWith('==') ? 2 : u.endsWith('=') ? 1 : 0);
+      o.slike.push({f:ime, m:m[1], v:vel});
+      if(trebaju.has(ime)) continue;
+      trebaju.add(ime);
+      if(s.ima.get(ime) === vel && ime !== pend) continue;
+      posao.push({ime, u, m:m[1]}); bajtova += vel;
+    }
+    man.vozila.push(o);
+  }
+  if(s.slobodno >= 0 && bajtova + 50*1024*1024 > s.slobodno) throw new Error('MESTO');
+  if(!s.ima.has('.nomedia')) await k.upisi(new Blob(['\n']), uri, '.nomedia');   /* slike iz kopije ne idu u galeriju telefona */
+  let n = 0;
+  for(const x of posao){
+    kaSet('Pend', x.ime); await k.upisi(kaUrlBlob(x.u, x.m), uri, x.ime); kaSet('Pend', '');
+    n++; _kaProg = {n, total:posao.length}; kaRefresh();
+  }
+  const otisak = await kaSha(uri+JSON.stringify(Object.assign({}, man, {exportedAt:0})));
+  if(kaGet('Sig') === otisak && s.spisci.length && s.spisci[0].ime === kaGet('Spisak')) return true;   /* ništa novo od poslednje kopije */
+  const nov = {ts:Date.now(), n:nT, h:nH}; nov.ime = 'spisak-'+nov.ts+'-'+nT+'-'+nH+'.json'; man.format = 2;
+  await k.upisi(new Blob([JSON.stringify(man)], {type:'application/json'}), uri, nov.ime);
+  kaSet('Sig', otisak); kaSet('Spisak', nov.ime);
+  try{ await kaOcisti(k, uri, s, nov, trebaju); }catch(e){ console.error('kopija sama: čišćenje', e); }   /* kopija je gotova; čišćenje sledeći put */
+  return true;
+}
+function kaZadrzi(sp, sada){ return sp.slice().sort((a, b)=>b.ts - a.ts).filter((x, i)=> i < 3 || sada - x.ts <= 31*86400000); }
+async function kaOcisti(k, uri, s, nov, trebaju){
+  const ostaju = kaZadrzi([nov].concat(s.spisci), Date.now()), ost = new Set(ostaju.map(x=>x.ime));
+  const stari = s.spisci.filter(x=>!ost.has(x.ime)).map(x=>x.ime);
+  if(stari.length) await k.obrisi(uri, stari);
+  let visak = [...s.ima.keys()].filter(i=>KA_SLIKA.test(i) && !trebaju.has(i));
+  for(const x of ostaju){
+    if(!visak.length) return;
+    if(x.ime === nov.ime) continue;
+    const d = JSON.parse(await (await k.citaj(uri, x.ime, 'application/json')).text()), drzi = new Set();   /* ne može da se pročita → ništa se ne briše */
+    (d.vozila || []).forEach(v=>v.slike.forEach(p=>{ if(p && p.f) drzi.add(p.f); }));
+    visak = visak.filter(i=>!drzi.has(i));
+  }
+  if(visak.length) await k.obrisi(uri, visak);
+}
+/* „Napravi kopiju sada“: jedan .json sa svim podacima i slikama, u izabranu fasciklu (poslednje 3); bez fascikle telefon pita gde */
+async function kaJedanFajl(){
+  if(!(await slikeP)) throw new Error('slike vozila nisu učitane');
+  const blob = new Blob([JSON.stringify(buildBackup(), null, 2)], {type:'application/json'}), ime = 'zakazivanje-kopija-'+todayISO()+'.json', d = kaDir();
+  showNote('Pravim kopiju…', {ms:60000});
+  if(d) try{ const r = await kaNative().jedanFajl(blob, ime, d.uri, BACKUP_KEEP); backupDone(); kaRefresh(); showBanner('Kopija je upisana u „'+((r && r.ime) || d.ime)+'“.', 'info'); return; }
+    catch(e){ logError('kopija', String(e && e.message || e)); }
+  const r = await kaNative().sacuvajKao(blob, ime);
+  if(r && r.otkazano){ showBanner('Kopija nije sačuvana.'); return; }
+  backupDone(); kaRefresh(); showBanner('Kopija je sačuvana: „'+((r && r.ime) || ime)+'“.', 'info');
+}
+async function kaIzaberi(){
+  try{
+    const r = await kaNative().izaberi();
+    if(r && r.uri){
+      const old = kaDir();
+      if(!old || old.uri !== r.uri){ if(old) kaNative().otpusti(old.uri).catch(()=>{}); ['Last','Sig','Spisak','Pend'].forEach(k=>kaSet(k, '')); }
+      kaSet('Dir', JSON.stringify({uri:r.uri, ime:r.ime||''})); kaSet('Err', ''); _kaTry = 0;
+      showBanner('Fascikla za kopiju: „'+(r.ime||'')+'“.', 'info'); render();
+      kaEkran(); kaSoon(1500);
+    }
+  }catch(e){ logError('kopija', String(e && e.message || e)); showBanner('Fascikla nije izabrana.'); }
+}
+function kaPrekidac(){
+  if(!kaDir()){ kaSet('Off', ''); kaIzaberi(); return; }
+  if(kaOn()) kaSet('Off', '1'); else { kaSet('Off', ''); kaSoon(1500); }
+  render(); kaEkran();
+}
+/* ekran */
+function kaStatusHtml(){
+  const red = (c, i, b, sm, jos)=>'<span class="ka-ic '+c+'" aria-hidden="true">'+i+'</span><div class="ka-tx"><b>'+escapeHtml(b)+'</b><small>'+escapeHtml(sm)+'</small>'+(jos||'')+'</div>';
+  if(_kaProg) return red('', '⟳', _kaProg.total ? 'Pravim kopiju: '+_kaProg.n+' / '+_kaProg.total : 'Proveravam šta je novo…', 'Možeš slobodno da nastaviš rad.', '<div class="ka-bar"><i style="width:'+(_kaProg.total ? Math.round(_kaProg.n/_kaProg.total*100) : 0)+'%"></i></div>');
+  const er = kaOn() ? kaGet('Err') : '', last = getLastBackupDate(), rok = kaRok();
+  if(er) return red('err', '!', 'Kopija nije uspela', kaErrTxt(er))+'<button type="button" class="save-btn" onclick="'+(er === 'PRAVO' ? 'kaIzaberi()">Izaberi fasciklu' : 'kaRun()">Pokušaj ponovo')+'</button>';
+  if(!last) return red('warn', '!', 'Još nema nijedne kopije', !kaDir() ? 'Izaberi fasciklu i kopija će se praviti sama' : kaOn() && !kaPrazno() ? 'Prva kopija se pravi za koji trenutak' : 'Upiši prvi termin');
+  return red(kaOn() ? 'ok' : 'warn', kaOn() ? '✓' : '!', 'Kopija je sačuvana '+kaDatum(last)+'.', !kaOn() ? (kaDir() ? 'Pravi se samo kad je ti pokreneš' : 'Izaberi fasciklu i kopija će se praviti sama') : rok > Date.now() ? 'Sledeća se pravi sama od '+kaDatum(new Date(rok))+'.' : 'Sledeća se pravi kad otvoriš aplikaciju');
+}
+function kaTile(id, ic, l, sub, on, kraj, attr){ return '<button type="button" class="set-tile" id="'+id+'" onclick="'+on+'"'+(attr||'')+'><span class="tile-icon">'+ic+'</span><span class="tile-text"><span class="tile-title">'+escapeHtml(l)+'</span>'+(sub ? '<span class="tile-sub">'+escapeHtml(sub)+'</span>' : '')+'</span>'+(kraj || '<span class="tile-chev">›</span>')+'</button>'; }
+function kaBodyHtml(){
+  const u = kaOn(), d = kaDir(), hint = x=>'<div class="field-hint" style="margin:6px 4px 14px;">'+x+'</div>';
+  return '<div class="ka-scr" id="kaScr"><div class="ka-st" id="kaSt">'+kaStatusHtml()+'</div>'+
+    kaTile('kaSw', '🔄', 'Pravi kopiju sama', !d ? 'Prvo izaberi fasciklu' : u ? 'Kad otvoriš aplikaciju posle isteka roka' : 'Isključeno: dobijaš samo podsetnik', 'kaPrekidac()', '<span class="pz-sw'+(u ? ' on' : '')+'"></span>', ' role="switch" aria-checked="'+u+'"')+
+    (d ? '<div class="field"><label>'+(u ? 'Pravi kopiju na svakih (dana)' : 'Podseti me na svakih (dana)')+'</label>'+daysFieldHtml('backupIntervalInput', getBackupIntervalDays())+'</div>' : '')+
+    kaTile('kaFas', '📁', 'Fascikla za kopiju', d ? d.ime || 'Izabrana' : 'Nije izabrana', 'kaIzaberi()')+'<div class="ka-raz"></div>'+
+    kaTile('kaSada', '💾', 'Napravi kopiju sada', 'Jedan fajl sa svim podacima', 'exportBackup()')+
+    kaTile('kaVr', '📂', 'Vrati iz kopije', '', 'kaVratiOtvori()')+
+    hint('Upisuje se samo ono što je novo ili promenjeno. Obrisano može da se vrati iz ranije kopije još oko 30 dana. Fascikla je na ovom telefonu: ako se telefon izgubi, gubi se i kopija.')+
+    '<input type="file" id="backupFileInput" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleImportFile(this)"></div>';
+}
+function kaVeziPolje(){ wireDaysField('backupIntervalInput', getBackupIntervalDays, (n)=>{ setBackupIntervalDays(n); render(); kaRefresh(); kaSoon(1500); }, (n)=>'Sačuvano: '+(kaOn() ? 'kopija' : 'podsetnik')+' na svakih '+n+' '+daniRec(n)); }
+function kaEkran(){
+  if(document.getElementById('kaRestList')){ kaRestLista(); return; }
+  if(document.getElementById('kaScr')){ setSettingsView('Rezervna kopija', kaBodyHtml()); kaVeziPolje(); }
+}
+/* vraćanje */
+function kaVratiOtvori(){
+  if(!settingsSubFn || kaRestFn) return;
+  setSettingsView('Vrati iz kopije', '<div class="ka-scr"><div id="kaRestList"></div>'+kaTile('kaFajl', '📄', 'Iz fajla', '', 'triggerImportBackup()')+
+    '<div class="field-hint" style="margin:6px 4px 14px;">Pre vraćanja se trenutno stanje prvo sačuva kao posebna kopija.</div>'+
+    '<input type="file" id="backupFileInput" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleImportFile(this)"></div>');
+  kaRestFn = ()=>{ kaRestFn = null; if(document.getElementById('settingsScreen')){ setSettingsView('Rezervna kopija', kaBodyHtml()); kaVeziPolje(); } };
+  pushOverlay(kaRestFn); kaRestLista();
+}
+function kaKlRec(n){ const d = n%10, s = n%100; return n+' '+(d === 1 && s !== 11 ? 'klijent' : d >= 2 && d <= 4 && (s < 12 || s > 14) ? 'klijenta' : 'klijenata')+' hotela'; }
+async function kaRestLista(){
+  const el = document.getElementById('kaRestList'); if(!el) return;
+  const d = kaDir(), p = n=>String(n).padStart(2,'0'); let h = '', poruka = d ? '' : 'Izaberi fasciklu u kojoj je kopija.';
+  if(d){
+    el.innerHTML = '<div class="field-hint" style="margin:6px 4px 14px;">Čitam fasciklu…</div>';
+    try{
+      h = (await kaStanje(d.uri)).spisci.map(x=>{ const t = new Date(x.ts); return kaTile('', '📦', 'Kopija od '+kaDatum(t)+', '+p(t.getHours())+':'+p(t.getMinutes()), x.n+' '+terminRec(x.n)+' · '+kaKlRec(x.h), "kaVratiSpisak('"+x.ime+"')").replace(' id=""', ''); }).join('');
+      if(!h) poruka = 'U fascikli „'+d.ime+'“ još nema kopije koja se pravi sama.';
+    }catch(e){ poruka = kaGreska(String(e && e.message)) === 'PRAVO' ? kaErrTxt('PRAVO') : 'Fascikla ne može da se pročita.'; }
+    if(!el.isConnected) return;
+  }
+  el.innerHTML = (poruka ? '<div class="field-hint" style="margin:6px 4px 14px;">'+escapeHtml(poruka)+'</div>' : '')+h+kaTile('kaDruga', '📁', d ? 'Druga fascikla' : 'Izaberi fasciklu', d ? d.ime : '', 'kaIzaberi()')+'<div class="ka-raz"></div>';
+}
+/* pitanje → trenutno stanje kao nova kopija → vraćanje. Ne može da se sačuva → drugo pitanje, ništa se ne menja bez odgovora */
+function kaPitajVrati(b, kad, radi){
+  const nT = b.items.length, nH = Array.isArray(b.hotel) ? b.hotel.length : 0, cuva = !kaPrazno() && !!kaDir();
+  showConfirm('Trenutne podatke zameniti kopijom od '+kad+' ('+nT+' '+terminRec(nT)+' · '+kaKlRec(nH)+')? '+(cuva ? 'Trenutno stanje se prvo sačuva kao posebna kopija.' : kaPrazno() ? '' : 'Fascikla nije izabrana, pa se trenutno stanje NE čuva i biće izgubljeno.'), async ()=>{
+    if(cuva){
+      showNote('Čuvam trenutno stanje…', {ms:60000}); if(_kaP) await _kaP;
+      if(!(await kaRun())){ showConfirm('Trenutno stanje nije sačuvano: '+kaErrTxt(kaGet('Err'))+' Ipak vratiti kopiju? Trenutni podaci će biti izgubljeni.', radi, 'Ipak vrati'); return; }
+    }
+    radi();
+  }, 'Vrati');
+}
+async function kaVratiSpisak(ime){
+  if(_kaStop) return;
+  const k = kaNative(), d = kaDir(); if(!k || !d) return;
+  let b;
+  try{ b = JSON.parse(await (await k.citaj(d.uri, ime, 'application/json')).text()); if(!b || b.app !== 'zakazivanje-guma' || !Array.isArray(b.items) || !Array.isArray(b.vozila)) throw new Error('oblik'); }
+  catch(e){ logError('vraćanje', String(e && e.message || e)); showBanner('Ova kopija ne može da se pročita. Izaberi drugu.'); return; }
+  const m = KA_SPISAK.exec(ime);
+  kaPitajVrati(b, kaDatum(new Date(+m[1])), async ()=>{
+    _kaStop = true; showNote('Vraćam kopiju…', {ms:120000});
+    try{
+      const ovde = new Map(); for(const a of SLIKE.values()) for(const u of a) ovde.set(await kaSha(u), u);
+      let fali = 0;
+      for(const v of b.vozila){
+        const L = [];
+        for(const p of v.slike){
+          if(typeof p === 'string'){ L.push(p); continue; }
+          const z = (KA_SLIKA.exec(p.f) || [])[1]; let u = ovde.get(z);
+          if(!u) try{ u = await kaBlobUrl(await k.citaj(d.uri, p.f, p.m)); if(await kaSha(u) !== z) u = ''; }catch(e){ u = ''; }
+          if(u) L.push(u); else fali++;
+        }
+        v.slike = L;
+      }
+      applyBackup(b);
+      showBanner(fali ? 'Podaci su vraćeni, ali '+fali+' '+(fali === 1 ? 'slika nije mogla' : 'slika nisu mogle')+' da se pročitaju.' : 'Podaci su vraćeni iz kopije.', fali ? undefined : 'info');
+    }catch(e){ logError('vraćanje', String(e && e.message || e)); showBanner('Vraćanje nije uspelo.'); }
+    finally{ _kaStop = false; }
+  });
 }
 /* ---------- SLIKE VOZILA (v36, Zoran 13.–17.11.; kod po uzoru na Gde sam ostavio v9) ----------
    Slike NE idu u localStorage (~5 MB za ceo domen). Baza 'zgDB', skladište 'vozila' {id: termin.vozilo, data: NIZ slika
@@ -4577,7 +4825,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 126; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 127; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
@@ -6340,7 +6588,7 @@ function openSettings(){
     '<h2 class="set-title serif" id="setTitle"></h2><span class="set-ver">verzija '+APP_VERSION+errBadgeHtml()+'<span id="setApk"></span></span></div><div class="set-body" id="setBody"></div>';
   document.body.appendChild(el);
   document.body.style.overflow='hidden';
-  settingsCloseFn = ()=>{ const x=document.getElementById('settingsScreen'); if(x) x.remove(); document.body.style.overflow=''; settingsCloseFn=null; settingsSubFn=null; requestAnimationFrame(fitCardH); };
+  settingsCloseFn = ()=>{ const x=document.getElementById('settingsScreen'); if(x) x.remove(); document.body.style.overflow=''; settingsCloseFn=null; settingsSubFn=null; kaRestFn=null; requestAnimationFrame(fitCardH); };
   pushOverlay(settingsCloseFn);
   renderSettingsTiles();
   /* v112/v113: Android aplikacija — broj APK-a uz verziju */
@@ -6362,7 +6610,7 @@ function renderSettingsTiles(){
     settingsTile('↕️','Veličina pločica', getIzgled().n+' termina na ekranu','izgOpen(\'ploc\')')+
     settingsTile('📐','Raspored ekrana', rasIzmenjen() ? 'izmenjen' : 'početni','izgOpen(\'ras\')')+
     (izgIzmenjen() ? settingsTile('↩️','Vrati početni izgled','Tema, slova, pločice i raspored','izgVratiSve()') : '')+
-    settingsTile('💾','Rezervna kopija', last ? 'Poslednja: '+lastBackupDisplay() : 'Još nije napravljena','openSettingsSub(\'backup\')')+
+    settingsTile('💾','Rezervna kopija', kaOn() && kaGet('Err') ? 'Kopija nije uspela' : last ? 'Poslednja: '+lastBackupDisplay() : 'Još nije napravljena','openSettingsSub(\'backup\')')+
     (window.ZG_PRECICA ? settingsTile('📌','Prečica na početnom ekranu','Kasa jednim dodirom','zgPrecicaKasa()') : '')+   /* v110 (Zoran 17.12.): samo Android aplikacija */
     (window.ZG_POZIV ? settingsTile('📞','Ko zove', zgPozivSubTx(),'openSettingsSub(\'poziv\')').replace('class="tile-sub"','class="tile-sub" id="pozivSub"'+(zgPozivOn && !zgPozivKart ? ' style="color:var(--coral)"' : '')) : '')+   /* v114 (Zoran 17.12., korak B): samo Android */
     ((window.ZG_NATIVE && !window.ZG_KAL) ? settingsTile('📅','Google kalendar','U Android aplikaciji stiže uskoro','zgKalendarUskoro()')   /* stariji APK bez dodatka Kalendar */
@@ -6408,6 +6656,8 @@ function openSettingsSub(key){
   if(key==='theme'){
     title='Tema';
     body='<div id="themeOptList">'+themeOptionsHtml()+'</div>';
+  } else if(key==='backup' && kaNative()){   /* v127 */
+    title='Rezervna kopija'; body=kaBodyHtml();
   } else if(key==='backup'){
     title='Rezervna kopija';
     const hint = t=>'<div class="field-hint" style="margin:6px 4px 14px;">'+t+'</div>';
@@ -6439,8 +6689,9 @@ function openSettingsSub(key){
     title='Ko zove'; body='<div id="pzBody">'+pozivBodyHtml()+'</div>'; zgPozivOsvezi();
   } else return;
   setSettingsView(title, body);
-  if(key==='backup') refreshBackupDirRow();
-  if(key==='backup') wireDaysField('backupIntervalInput', getBackupIntervalDays,
+  if(key==='backup' && kaNative()) kaVeziPolje();
+  else if(key==='backup') refreshBackupDirRow();
+  if(key==='backup' && !kaNative()) wireDaysField('backupIntervalInput', getBackupIntervalDays,
     (n)=>{ setBackupIntervalDays(n); render(); },
     (n)=>'Sačuvano: podsetnik na svakih '+n+' '+daniRec(n));
   settingsSubFn = ()=>{ settingsSubFn=null; renderSettingsTiles(); };
@@ -7040,6 +7291,7 @@ function trashEmptyAll(){
   }, 'Da, isprazni');
 }
 function settingsBack(){
+  if(kaRestFn){ closeOverlay(kaRestFn); return; }   /* v127 */
   if(settingsSubFn){ closeOverlay(settingsSubFn); return; }
   closeSettings();
 }
@@ -7047,7 +7299,7 @@ function closeSettings(){
   // zatvara sve otvorene nivoe podešavanja, uz JEDAN programski povratak istorije za sve njih
   if(!settingsCloseFn) return;
   let levels = 0;
-  [settingsSubFn, settingsCloseFn].forEach(fn=>{ if(!fn) return; const i=overlayStack.lastIndexOf(fn); if(i!==-1){ overlayStack.splice(i,1); levels++; } });
+  [kaRestFn, settingsSubFn, settingsCloseFn].forEach(fn=>{ if(!fn) return; const i=overlayStack.lastIndexOf(fn); if(i!==-1){ overlayStack.splice(i,1); levels++; } });
   settingsCloseFn();
   if(levels){ suppressPopstateCount++; try{ history.go(-levels); }catch(e){ suppressPopstateCount--; } }
 }
@@ -7073,7 +7325,7 @@ function openHelpScreen(){
     { t:'Hotel za gume', c:'Kvadrat 🏨 Hotel otvara spisak klijenata čije gume čuvaš, po grupama (svaka grupa na svojoj tamnijoj traci; kvadrati i traka sezone gore stoje, pomera se samo spisak): ⚠ Sporno (crveno, npr. nije došao na zamenu), Čekaju zamenu (broj u boji polja vremena) i ✓ Zamenjeno ove sezone (zeleno). Gore su kvadrati kao na početnom ekranu: Novi (nov hotel klijent), Pretraži (otvara polje za pretragu) i Završeno (klijenti čije gume više ne čuvamo, po mesecima; ponovni dodir ili korak nazad vraća spisak) i Excel (ceo hotel u Excel fajl u Preuzimanjima, uređen kao aplikacija: list Hotel po grupama Sporno / Čekaju zamenu / Zamenjeno / Završeno, list Finansije po klijentu sa sezonama u boji i zbirom; fajl deliš iz programa kojim ga otvaraš — Pošalji kao datoteku — ili iz Preuzimanja). Prevuci klijenta udesno → Završeno: ide u Završeno, a njegovo mesto je slobodno. U Završenom prevuci udesno → Vrati u hotel (ako je mesto u međuvremenu zauzeto, otvori se kartica da upišeš novo). Ispod kvadrata piše sezona (zimska 1.10.–kraj februara, letnja 1.3.–30.9.) i koliko je zamenjeno. Broj u kvadratu je mesto gde su gume. Pretraga po imenu, registraciji, dimenziji, brendu, adresi ili broju. Dodavanje: kvadrat Novi → izaberi klijenta iz termina (ili prazna kartica); ili u otvorenom terminu dugme „🏨 U hotel“ na slici; ili dugi pritisak na termin → 🏨 U hotel za gume. Uklanjanje: prevuci klijenta u spisku ulevo → Izbriši (pita pre brisanja) — kartica ide u korpu (Podešavanja → Korpa), odakle se vraća dugmetom Vrati, sa svim podacima i starim redovima.' },
     { t:'Izgled po tvojoj meri', c:'Podešavanja → Veličina fonta (100–125 %, svaka tema pamti svoju), Veličina pločica (3–6 termina na ekranu, visina reda u Kasi i Hotelu) i Raspored ekrana (veličina gornjeg dela, natpisi, koje se ikonice vide na početnom, klasičan ili kompaktan unos, na čemu se aplikacija otvara; Hotel i Kasa imaju svoj gornji deo, natpise i izbor ikonica, a Kasa i 4/5/6 ikonica u redu i kompaktan unos). Promena se vidi odmah, a svaki ekran ima „Vrati na početno“. Kad je bilo šta izmenjeno, u Podešavanjima se pojavi ↩️ Vrati početni izgled: jednim potezom vraća temu, slova, pločice i raspored; podaci se ne diraju. Izgled ulazi u rezervnu kopiju.' },
     { t:'Privremena kasa', c:'Kvadrat Kasa na početnom ekranu otvara Kasu (privremenu) — beležnicu naplaćenog dok novac ne odneseš u pravu kasu. Dole upiši iznos (polje Iznos) i, ako hoćeš, opis (polje Opis), pa široko dugme ➤ ili Enter; svaka naplata ima redni broj (1 = prva); u prvom redu su ✕ (levo u ćošku), Kasa, ✓ Predato, a desno ukupan zbir; ispod su ikonice Saldo, + Oznaka i zbirovi po oznakama. Dodir na red vraća ga u polja za izmenu i podigne red iznad tastature (✓ čuva; ponovni dodir na red odustaje); spuštena tastatura uvek prazni oba polja (neupisano se ne čuva — tada iskoči crveno obaveštenje sa iznosom koji nije upisan); prevuci red ulevo → Izbriši → potvrda (ide u korpu). Uz svaki iznos piše datum i vreme upisa. Kad predaš novac, ✓ Predato (prvi red, posle naslova) → potvrda: spisak se prazni, a cela predaja ide u korpu i odatle može da se vrati. OZNAKE (Račun, Euro, ime radnika…): zelena ikonica + Oznaka (gore, pored ikonice Saldo) otvara spisak — + Nova oznaka, dodir = vidi se / skrivena, prevuci ulevo = izbriši. Vidljive oznake stoje gore sa zbirom i brojem naplata (npr. Račun 10.000 (2)) i to su ujedno prekidači: dodirni naplatu u spisku, pa dodir na oznaku je doda ili skine (odmah se čuva); za novu naplatu dok kucaš iznos isto, a posle upisa se oznake gase. Naplata može imati više oznaka i tada ulazi u svaki taj zbir; UKUPNO se ne menja. Oznake naplate stoje u prvom redu (posle vremena), a opis tada ide u red ispod. Oznaka koju ima neka naplata u kasi vidi se gore dok ne pritisneš ✓ Predato. ✎ pored oznake = preimenuj (važi i za naplate u kasi; isti naziv kao druga oznaka = spajanje). ✓ Predato u potvrdi pokaže i zbir po oznakama, a zbir ostaje trajno u Saldu (prva ikonica; gore biraš period — Danas, Ova nedelja, Ovaj mesec, Prošli mesec, Od – do, Ova godina, Sve — i vidiš ukupno i koliko je naplaćeno po svakoj oznaci, zajedno sa onim što je još u kasi; dodir na ukupno, na oznaku ili na predaju (›) otvara pojedinačne uplate po danima, a ‹ vraća; broji se dan naplate, a gde je od stare predaje sačuvan samo zbir — dan predaje; ulazi u rezervnu kopiju; prevuci ulevo = izbriši; predaja vraćena iz korpe se tu briše). Dug opis: u spisku do 2 reda, a dodir na polje Opis u izmeni pokaže ceo tekst. Nije povezana sa terminima ni hotelom; ulazi u rezervnu kopiju (i oznake).' },
-    { t:'Android aplikacija', c:'Zakazivanje postoji i kao aplikacija za Android (instalira se iz APK fajla). Izgleda i radi isto, ali njeni podaci su odvojeni od Chrome-a: brisanje podataka sajta u Chrome-u ih ne dira. Prelazak: u Chrome-u Podešavanja → Rezervna kopija - izvezi, pa u aplikaciji Rezervna kopija - uvezi; Gemini ključ se upiše ponovo (ne ide u kopiju). Posle prelaska radi samo u aplikaciji, da se podaci ne razdvoje. Prečica: dug pritisak na ikonicu aplikacije pokazuje Kasa (otvara samo Kasu; ✕ ili korak nazad tada zatvaraju aplikaciju, kao i odlazak na početni ekran telefona); Podešavanja → 📌 Prečica na početnom ekranu stavlja posebnu ikonicu Kasa na početni ekran (telefon pita za potvrdu; na Xiaomi telefonu treba dozvola „Prečice na početnom ekranu“). Google kalendar u aplikaciji upisuje termine u kalendar telefona (Podešavanja → Google kalendar → izbor kalendara → Poveži; bez Google prozora).' },
+    { t:'Android aplikacija', c:'Zakazivanje postoji i kao aplikacija za Android (instalira se iz APK fajla). Izgleda i radi isto, ali njeni podaci su odvojeni od Chrome-a: brisanje podataka sajta u Chrome-u ih ne dira. Prelazak: u Chrome-u Podešavanja → Rezervna kopija - izvezi, pa u aplikaciji Rezervna kopija → Vrati iz kopije → Iz fajla; Gemini ključ se upiše ponovo (ne ide u kopiju). Posle prelaska radi samo u aplikaciji, da se podaci ne razdvoje. Prečica: dug pritisak na ikonicu aplikacije pokazuje Kasa (otvara samo Kasu; ✕ ili korak nazad tada zatvaraju aplikaciju, kao i odlazak na početni ekran telefona); Podešavanja → 📌 Prečica na početnom ekranu stavlja posebnu ikonicu Kasa na početni ekran (telefon pita za potvrdu; na Xiaomi telefonu treba dozvola „Prečice na početnom ekranu“). Google kalendar u aplikaciji upisuje termine u kalendar telefona (Podešavanja → Google kalendar → izbor kalendara → Poveži; bez Google prozora).' },
     { t:'Ko zove (Android)', c:'Podešavanja → 📞 Ko zove → prekidač „Prepoznaj ko zove“ uključuje ili isključuje prepoznavanje klijenta pri dolaznom pozivu (telefon jednom pita za dozvole). Kad zove broj iz termina ili hotela, preko ekrana poziva se pojavi kartica koja ostaje do kraja razgovora (✕ je sklanja; traži dozvolu „Prikaz preko drugih aplikacija“ — ponudi se na istom ekranu; na Xiaomi telefonu uključi i „Autostart u pozadini“, inače ne radi kad je aplikacija zatvorena), a gore i obaveštenje: ime, auto · prečnik · registracija, sledeći termin i iznos, broj hotela i koje gume su kod nas. Dodir na karticu (ili na obaveštenje) otvara klijenta u aplikaciji i dok razgovor traje; na poziv se vraćaš dodirom na oznaku poziva na vrhu ekrana. Ako je telefon zaključan, prvo ga otključaš. Otvara se zakazan termin; ako ga nema — hotel karticu; ako ni nje — poslednji završen termin. Klijent sa više auta: dodir otvara pretragu po imenu. Nepoznat broj: ništa. Na Xiaomi telefonu, ako obaveštenje ne stiže dok je aplikacija zatvorena, uključi za Zakazivanje „Automatsko pokretanje“.' },
     { t:'AI obrada', c:'Podešavanja → ✨ AI obrada. Bez ključa: 3 koraka — Otvori Google AI Studio (u Android aplikaciji otvara se u njoj; ✕ ili Nazad vraća nazad), napravi i kopiraj ključ, pa „Nalepi ključ“: aplikacija sama proveri ključ i uključi AI. Ključ možeš i da upišeš („Već imam ključ“). AI bez ključa sam otvara ovaj ekran. Sa ključem: Proveri, Promeni i Obriši ključ; Model (Gemini 3.5 Flash-Lite — najjeftiniji i brz, ili 3.8 Flash — jači i skuplji); „Ako model ne odgovori“ 3/5/10 s — posle toliko sekundi bez odgovora aplikacija sama pita drugi model, važi prvi odgovor; trošak ovog meseca i ukupno, po vrsti posla (unos termina, tablica, guma, opis slika) i poslednje obrade. Na besplatnom ključu ništa ne košta — iznos pokazuje koliko bi koštalo na plaćenom nivou.' },
     { t:'Hotel kartica', c:'U naslovu, pored broja hotela, piše koliko je zamena izvršeno (redovi finansija sa iznosom Zamena i završeni termini). Kartica je kao fascikla sa dva lista: 👤 Klijent i gume (krem; slike i podaci) i 💰 Finansije (zeleno) — jezičci ispod naslova, na jezičku Finansije piše datum poslednjeg reda. Prevuci levo ili desno bilo gde van slike → drugi list, u krug (prevlačenje po slici lista slike). Jedno Sačuvaj i ↶ ↷ važe za obe strane. Duga adresa: dodir raširi polje preko celog reda da se vidi cela; izlazak ga vraća u jedan red. 🤖 AI gore: AI ne čita slike sam — dodir na 🤖 otvori slike kartice, označiš one na kojima je tablica ili guma i dodirneš Pročitaj (kad je u kartici samo jedna slika, čita je odmah). AI pročita gumu (dimenzija, brend, godina — u okvir po oznaci 3PMSF) i tablicu i upiše ih samo u prazna polja, zeleno označeno — proveri, pa Sačuvaj. God. = godina proizvodnje gume (DOT). Dole su 📷 Slikaj i 🖼️ Galerija (slike vozila idu u karticu), zatim Zakaži, Zamena sezone, Otkaži i Sačuvaj. Redom: Ime i prezime | Adresa, Telefon | Mesto (broj gde su gume), Auto | Registracija; zatim žuti okvir ☀️ Letnje i plavi ❄️ Zimske — svaki sa Dimenzija | Brend, a u naslovnom redu okvira Alu / Čelik (felna) i God. (dimenziju kucaš samo ciframa na brojevnoj tastaturi, npr. 2156517 → 215/65 R17; dodir na Alu ili Čelik označi kvačicom, ponovni dodir skida; bez oznake = bez felne); pa Status (Aktivan, ⚠ Sporno, ✓ Završeno), „Kod nas su: letnje / zimske / ništa“, U hotelu od | Cena mesečno i Napomena. Gore su slike auta, iste kao u terminima: 📷 Slikaj i 🖼️ Galerija dodaju slike direktno u kartici, dodir na sliku otvara pregled (★ profilna, 🗑 briše); sve se čuva dugmetom Sačuvaj. Polja rade kao u terminu: dodir isprazni polje, a stari tekst se vidi osenčen (kucanje ili diktat upisuje novo, drugi dodir vraća stari tekst za ispravku, Backspace u praznom polju = korak nazad u prethodno polje, strelica na tastaturi = sledeće polje). Napomena se otvara preko celog ekrana kao u terminu (↶ ↷ Sačuvaj; nazad čuva samo napomenu, ostale izmene čekaju Sačuvaj). Ispod su finansije: zbir hotel, zamena i ukupno (Ukupno istaknuto tamno, na tamnijoj traci); redovi su po sezonama (traka sa nazivom sezone i zbirom; zima plavo, leto žuto, po datumu reda), i svaki red kao polja Datum, Hotel, Zamena i Napomena — dodir na polje i menjaš direktno, zbir se odmah preračuna; ＋ Dodaj red (gore, ispod zbira) dodaje nov red na vrh (korak nazad dok je prazan = odustaneš od reda); svaki red je svoja pločica, traka sezone sa zbirom je samo na prvoj pločici te sezone. Brisanje: dugi pritisak na red → označavanje (dodir označava još redova, Označi sve; ✕ ili nazad prekida), dole 🗑 Obriši označeno → potvrda; ↶ vraća, a na Sačuvaj obrisani redovi idu u korpu (Podešavanja → Korpa → Vrati ih vraća u karticu). Red sa oznakom „📅 iz termina“ je završen termin, trajno upisan u karticu: izmena tu menja i taj termin (iznos = hotel + zamena) i obrnuto. Hotel je trajna evidencija: brisanje termina (i iz Završenog ili korpe) NE briše red u hotelu — red se briše samo ovde, i tada na Sačuvaj i njegov termin iz Završenog ide u korpu zajedno sa redom. Jedino kad termin vratiš iz Završenog u zakazane (greškom označen kao urađen), njegov red sam nestaje. Dole: 📅 Zakaži (kartica se sačuva, pa kalendar i sat, pa nov termin sa podacima kartice — upisuje se na Sačuvaj), Zamena sezone (letnje ↔ zimske; red u finansije upisuješ sam), Otkaži, Sačuvaj.' },
@@ -7096,7 +7348,8 @@ function openHelpScreen(){
     { t:'Obaveštenja', c:'Sve poruke aplikacije pojavljuju se gore, u okviru sa velikim slovima: zeleno kad je nešto urađeno, crveno kad nešto nije uspelo. Okvir lebdi preko gornjeg reda — ekran ispod se ne pomera. Nestane sam (posle 4 sekunde, greška posle 6); ranije: dodirni ga ili ga prstom gurni nagore (dodir ne pogađa dugme ispod, tastatura ostaje).' },
     { t:'Brisanje prevlačenjem', c:'U prikazu spiska povuci karticu prstom ulevo: ispod nje se pojavi crveno dugme "Izbriši". Dodir na njega traži potvrdu, pa termin ide u korpu. Dodir bilo gde drugde vraća karticu na mesto.' },
     { t:'Korpa', c:'Obrisan termin i uklonjena hotel kartica (🏨) idu u korpu (Podešavanja → Korpa) i tamo čekaju zadati broj dana (podrazumevano 30; menja se gore u korpi), pa se sami trajno brišu. Uz svaku stavku piše datum i vreme brisanja; za Kasu datum (ili period, npr. 5.–6.12.) samih naplata. 👁 Pogledaj (desno na stavci) otvara sve obrisane podatke samo za čitanje — da proveriš pre vraćanja — i tu je dugme ↩ Vrati. U korpi izabereš stavke, pa "Vrati" ili "Obriši trajno". Korpa ne ulazi u rezervnu kopiju.' },
-    { t:'Rezervna kopija', c:'Podaci se čuvaju samo u Chrome-u na ovom telefonu. Podešavanja → Rezervna kopija: "Podeli kopiju" šalje kopiju na Google Drive ili mejlom (ime kopije ima datum i vreme), "Izvezi bekap" preuzima fajl, "Uvezi bekap" vraća termine iz kopije (.json ili .txt), zajedno sa slikama vozila. Crvena traka gore podseća kad je prošlo više dana od poslednje kopije.' },
+    { t:'Kopija koja se pravi sama', c:'Android aplikacija: Podešavanja → Rezervna kopija. Izaberi fasciklu jednom i kopija se pravi sama: kad prođe broj dana koji upišeš (početno 1), pri sledećem otvaranju upisuje se samo ono što je novo ili promenjeno. Na vrhu ekrana piše kad je kopija sačuvana i kad je sledeća; crvena traka na početnom ekranu pojavi se ako kopija nije uspela. „Napravi kopiju sada“ pravi jedan fajl sa svim podacima, zgodan za prenos na drugi telefon. „Vrati iz kopije“: izaberi kopiju po datumu ili fajl; trenutno stanje se prvo sačuva kao posebna kopija. Kopija je na ovom telefonu, pa ne pomaže ako se telefon izgubi: povremeno prebaci fajl van telefona. Na novom telefonu prvo izaberi fasciklu u kojoj je kopija. Korpa i Gemini ključ ne idu u kopiju.' },
+    { t:'Rezervna kopija u Chrome-u', c:'Podaci se čuvaju samo u Chrome-u na ovom telefonu. Podešavanja → Rezervna kopija: "Podeli kopiju" šalje kopiju na Google Drive ili mejlom (ime kopije ima datum i vreme), "Izvezi bekap" preuzima fajl, "Uvezi bekap" vraća termine iz kopije (.json ili .txt), zajedno sa slikama vozila. Crvena traka gore podseća kad je prošlo više dana od poslednje kopije.' },
     { t:'Brzina otvaranja', c:'Podešavanja → ⏱ Brzina otvaranja: poslednjih 10 otvaranja aplikacije. „Spremno“ = od dodira ikone do početnog ekrana; „preuzimanje“ = koliko je od toga čekano da fajl aplikacije stigne sa mreže. Služi da se vidi koliko je otvaranje sporo na telefonu.' },
     { t:'Nova verzija', c:'Sa ikone se aplikacija otvara odmah, iz sačuvane kopije na telefonu, bez čekanja interneta. Nova verzija se u pozadini preuzme i vidi se od sledećeg otvaranja. Link iz poruke posle objave (sa ?v=broj) odmah otvara najnoviju verziju.' },
 { t:'Dnevnik grešaka', c:'Kad se desi greška, aplikacija je tiho zapiše. Tada u Podešavanjima, ispod broja verzije, sitno crveno piše koliko ih ima — dodir otvara dnevnik. "Kopiraj" stavi ceo dnevnik u međuspremnik, da ga nalepiš u čet; "Obriši dnevnik" ga prazni.' },
@@ -7216,7 +7469,8 @@ render();
 merenjeOtvaranja();   /* v106 */
 /* v121: prvi ekran po izboru; prečica Kasa i „Ko zove“ (?kasa=1, ?poziv=) imaju prednost */
 if(!/[?&](kasa|poziv)=/.test(location.search) && !window.ZG_KASA_START){ const st = getIzgled().start; if(st==='hotel') openHotelList(); else if(st==='kasa') openKasa(); }
-Slike.ucitaj().then(ok=>{ if(!ok) return; vozilaPocisti(); if(formDraft && !formDraft.slike.length && formDraft.vozilo){ formDraft.slike = vozSlike(formDraft.vozilo); fhReset(); renderItemForm(); } render(); opisSlikaRun(); });
+slikeP = Slike.ucitaj(); kaBoot();   /* v127 */
+slikeP.then(ok=>{ if(!ok) return; vozilaPocisti(); if(formDraft && !formDraft.slike.length && formDraft.vozilo){ formDraft.slike = vozSlike(formDraft.vozilo); fhReset(); renderItemForm(); } render(); opisSlikaRun(); });
 /* v106 (Zoran 9.12.): MERENJE OTVARANJA na pravom telefonu — „spremno“ = od dodira ikone do nacrtanog početnog ekrana,
    „preuzimanje“ = dok nije stigao ceo fajl aplikacije (mreža, ili sačuvana kopija kad mreže nema). Poslednjih 10 u zg:merenja; Podešavanja → ⏱. */
 function merenjeOtvaranja(){
