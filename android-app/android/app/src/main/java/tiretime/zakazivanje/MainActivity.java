@@ -40,6 +40,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PrecicaPlugin.class);
         registerPlugin(PozivPlugin.class);   // v114 korak B „Ko zove“
         registerPlugin(KalendarPlugin.class);   // v115 korak C kalendar telefona
+        registerPlugin(KopijaPlugin.class);   // v127 kopija koja se pravi sama
         super.onCreate(savedInstanceState);
         // Galerija: Androidov birač fotografija (kao u Chrome-u) umesto opšteg birača fajlova
         getBridge().getWebView().setWebChromeClient(new BiracSlika(getBridge(), this));

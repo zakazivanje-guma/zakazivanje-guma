@@ -89,4 +89,140 @@ public class SacuvajKaoPlugin extends Plugin {
         } catch (Exception e) { /* ime nije obavezno */ }
         return "";
     }
+
+    /* ---------- v127 (Arhiva v293/v442): fascikla za rezervnu kopiju ---------- */
+    private static final Pattern KOPIJA = Pattern.compile("^zakazivanje-kopija-(\\d{4}-\\d{2}-\\d{2})\\.json$");
+    private static String datum(String ime) { Matcher m = KOPIJA.matcher(ime); return m.matches() ? m.group(1) : ""; }
+    private static final int PRAVA = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+
+    @PluginMethod
+    public void izaberiFasciklu(PluginCall call) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(PRAVA | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, i, "posleFascikle");
+    }
+
+    @ActivityCallback
+    private void posleFascikle(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) {
+            JSObject r = new JSObject();
+            r.put("otkazano", true);
+            call.resolve(r);
+            return;
+        }
+        Uri tree = data.getData();
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(tree, PRAVA);
+        } catch (Exception e) {
+            call.reject("PRAVO: " + e.getMessage());
+            return;
+        }
+        JSObject r = new JSObject();
+        r.put("uri", tree.toString());
+        r.put("ime", imeFascikle(tree));
+        call.resolve(r);
+    }
+
+    private boolean mozeUpis(String uri) {
+        if (uri == null || uri.isEmpty()) return false;
+        for (UriPermission p : getContext().getContentResolver().getPersistedUriPermissions())
+            if (p.isWritePermission() && p.getUri().toString().equals(uri)) return true;
+        return false;
+    }
+
+    @PluginMethod
+    public void proveriFasciklu(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ok", mozeUpis(call.getString("uri")));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void otpustiFasciklu(PluginCall call) {
+        try {
+            getContext().getContentResolver().releasePersistableUriPermission(Uri.parse(call.getString("uri", "")), PRAVA);
+        } catch (Exception e) { /* već otpušteno */ }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void uFasciklu(PluginCall call) {
+        final File f = kesFajl(call);
+        if (f == null) { call.reject("NEMA_FAJLA"); return; }
+        final String uri = call.getString("uri");
+        if (!mozeUpis(uri)) { f.delete(); call.reject("PRAVO: nema prava upisa"); return; }
+        final String ime = call.getString("ime", "fajl");
+        final String mime = call.getString("mime", "application/octet-stream");
+        final int zadrzi = Math.max(1, call.getInt("zadrzi", 3));
+        new Thread(() -> {
+            ContentResolver cr = getContext().getContentResolver();
+            Uri tree = Uri.parse(uri);
+            try {
+                String koren = DocumentsContract.getTreeDocumentId(tree);
+                /* v442: upis uvek u nov fajl „u-toku-…“, pa provera veličine; tek onda se stara kopija istog dana briše i nova dobija
+                   pravo ime. Prekid u bilo kom trenutku ostavlja staru kopiju celu. (DocumentsContract.renameDocument) */
+                Uri kor = DocumentsContract.buildDocumentUriUsingTree(tree, koren);
+                for (String[] d : deca(tree, koren)) if (d[1] != null && d[1].startsWith("u-toku-"))
+                    try { DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, d[0])); } catch (Exception e) { /* ostatak prekinutog upisa */ }
+                Uri cilj = DocumentsContract.createDocument(cr, kor, mime, "u-toku-" + ime);
+                if (cilj == null) throw new Exception("fajl nije napravljen");
+                try {
+                    try (InputStream in = new FileInputStream(f); OutputStream out = cr.openOutputStream(cilj, "wt")) {
+                        if (out == null) throw new Exception("NEMA_IZLAZA");
+                        byte[] b = new byte[1 << 16];
+                        int n;
+                        while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                        out.flush();
+                    }
+                    try (Cursor c = cr.query(cilj, new String[] { DocumentsContract.Document.COLUMN_SIZE }, null, null, null)) {
+                        if (c == null || !c.moveToFirst() || c.isNull(0) || c.getLong(0) != f.length()) throw new Exception("kopija nije cela");
+                    }
+                } catch (Exception e) {
+                    try { DocumentsContract.deleteDocument(cr, cilj); } catch (Exception x) { /* briše se sledeći put */ }
+                    throw e;
+                }
+                for (String[] d : deca(tree, koren)) if (ime.equals(d[1])) DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, d[0]));
+                if (DocumentsContract.renameDocument(cr, cilj, ime) == null) throw new Exception("preimenovanje nije uspelo");
+                /* starije naše kopije (samo po imenu zakazivanje-kopija-…), čuva se poslednjih `zadrzi` */
+                try {
+                    List<String[]> kop = new ArrayList<>();
+                    for (String[] d : deca(tree, koren)) if (d[1] != null && KOPIJA.matcher(d[1]).matches()) kop.add(d);
+                    Collections.sort(kop, (a, c) -> { int r = datum(c[1]).compareTo(datum(a[1])); return r != 0 ? r : c[1].compareTo(a[1]); });   /* v354: po datumu, ne po slovima */
+                    for (int i = zadrzi; i < kop.size(); i++)
+                        DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, kop.get(i)[0]));
+                } catch (Exception e) { /* brisanje starih nije obavezno */ }
+            } catch (Exception e) {
+                f.delete();
+                call.reject("PRAVO: " + e.getMessage());
+                return;
+            }
+            f.delete();
+            JSObject r = new JSObject();
+            r.put("ime", imeFascikle(tree));
+            call.resolve(r);
+        }).start();
+    }
+
+    /* deca fascikle: [id dokumenta, ime] */
+    private List<String[]> deca(Uri tree, String koren) {
+        List<String[]> l = new ArrayList<>();
+        Uri u = DocumentsContract.buildChildDocumentsUriUsingTree(tree, koren);
+        try (Cursor c = getContext().getContentResolver().query(u, new String[] {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
+            while (c != null && c.moveToNext()) l.add(new String[] { c.getString(0), c.getString(1) });
+        }
+        return l;
+    }
+
+    private String imeFascikle(Uri tree) {
+        try {
+            Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            try (Cursor c = getContext().getContentResolver().query(doc, new String[] { DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
+                if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getString(0);
+            }
+        } catch (Exception e) { /* ime nije obavezno */ }
+        return "";
+    }
 }
