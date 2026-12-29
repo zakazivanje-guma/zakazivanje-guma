@@ -4111,6 +4111,8 @@ function swipeToDelete(tile, id, allowDone, back, onDel, onDone, left){   /* v93
       try{ tile.setPointerCapture(e.pointerId); }catch(err){}
       tile.classList.remove('sw-anim');
     }
+    /* v128: drugi prst na ekranu (ili nešto drugo) je zatvorio karticu usred prevlačenja → ovo prevlačenje je gotovo */
+    if(!_swOpen || _swOpen.tile !== tile){ on = false; track = false; tile.dataset.suppressClick = '1'; setTimeout(()=>{ tile.dataset.suppressClick = ''; }, 450); return; }
     dx = Math.max(-SW_W * 1.25, Math.min(allowDone ? SW_W * 1.25 : 0, (tile._swBase || 0) + mx));
     if(dx < 0 && !_swOpen.del) _swOpen.del = mkDel();
     if(dx > 0 && !_swOpen.done) _swOpen.done = mkDone();
@@ -4825,7 +4827,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 127; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 128; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
