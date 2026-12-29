@@ -4543,7 +4543,7 @@ function render(){
       [...tpl.childNodes].forEach(c=>{ if(c!==nTop) app.appendChild(c); });
     } else app.innerHTML = html;
   } else app.innerHTML = html;
-  _swOpen = null;
+  if(_swOpen && !(_swOpen.tile.isConnected && _swOpen.tile.closest('.modal-backdrop'))) _swOpen = null;   /* v128: red otvoren u Kasi/hotelu se ne zaboravlja kad se pozadina osveži */
   /* ulevo = Izbriši (svuda); udesno = Završeno (zakazani) ili Vrati (završeni, v18); bez prevlačenja dok se označava */
   if(settings.viewMode!=='mreza' && !selMode) app.querySelectorAll('.day-grp > .med-card').forEach(c=>swipeToDelete(c, c.id.slice(5), true, !!c.dataset.done));
   app.querySelectorAll('.drag-handle').forEach(h=>attachHandleDrag(h.closest('.med-card, .grid-card') || h.parentNode, h));
