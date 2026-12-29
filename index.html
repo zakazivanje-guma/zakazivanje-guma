@@ -423,7 +423,7 @@
   .ka-ic.ok{ background:#2e9e5b; } .ka-ic.warn{ background:#e8912d; } .ka-ic.err{ background:#c0392b; }
   .ka-tx{ flex:1; min-width:0; } .ka-tx b{ display:block; font-size:calc(15.5px * var(--fs,1)); color:var(--text); } .ka-tx small{ display:block; font-size:calc(12.5px * var(--fs,1)); color:var(--text-dim); margin-top:3px; line-height:1.4; }
   .ka-bar{ height:8px; border-radius:5px; background:var(--line); overflow:hidden; margin-top:8px; } .ka-bar i{ display:block; height:100%; background:var(--green); transition:width .3s; }
-  .ka-st .save-btn{ flex:none; width:auto; padding:10px 12px; font-size:calc(13px * var(--fs,1)); }
+  .ka-st .save-btn{ flex:none; width:auto; border:none; border-radius:12px; font-family:inherit; font-weight:700; color:var(--on-accent); padding:11px 12px; font-size:calc(13px * var(--fs,1)); }
   .ka-scr .tile-sub{ white-space:normal; } .ka-raz{ height:8px; }
   .sort-toggle{ display:flex; gap:3px; background:var(--bg-elevated); border-radius:11px; padding:3px; margin:2px 0 8px; }
   .sort-toggle button{ flex:1; border:none; background:transparent; padding:9px 2px; font-size:calc(10px * var(--fs,1)); font-weight:700; color:var(--text-dim); border-radius:9px; cursor:pointer; white-space:nowrap; }
@@ -2301,8 +2301,8 @@ async function kaVratiSpisak(ime){
   let b;
   try{ b = JSON.parse(await (await k.citaj(d.uri, ime, 'application/json')).text()); if(!b || b.app !== 'zakazivanje-guma' || !Array.isArray(b.items) || !Array.isArray(b.vozila)) throw new Error('oblik'); }
   catch(e){ logError('vraćanje', String(e && e.message || e)); showBanner('Ova kopija ne može da se pročita. Izaberi drugu.'); return; }
-  const m = KA_SPISAK.exec(ime);
-  kaPitajVrati(b, kaDatum(new Date(+m[1])), async ()=>{
+  const v = new Date(+KA_SPISAK.exec(ime)[1]);
+  kaPitajVrati(b, kaDatum(v)+' u '+String(v.getHours()).padStart(2,'0')+':'+String(v.getMinutes()).padStart(2,'0'), async ()=>{
     _kaStop = true; showNote('Vraćam kopiju…', {ms:120000});
     try{
       const ovde = new Map(); for(const a of SLIKE.values()) for(const u of a) ovde.set(await kaSha(u), u);
