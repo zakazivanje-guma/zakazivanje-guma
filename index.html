@@ -2459,7 +2459,7 @@ function dsProvRed(){
   if(_dsPvEr) return red('los', '! Nije provereno do kraja', _dsPvEr);
   if(!r) return 'Preuzme je i uporedi. Ništa ne menja';
   if(r.l) return red('los', '! '+(r.l < 0 ? 'Kopija nije ispravna' : 'Neispravno: '+r.l+' od '+r.s+' slika'), 'Dodirni „Pošalji“ i poslaće se ponovo.');
-  return red('ok', '✓ Kopija je ispravna', r.n+' '+terminRec(r.n)+' · '+kaKlRec(r.h)+' · '+dsSlRec(r.s))+'<br>'+escapeHtml('Provereno '+kaKad(r.d).replace(/^D/, 'd')+', za '+r.t+' s');
+  return red('ok', '✓ Kopija je ispravna', r.n+' '+terminRec(r.n)+' · '+dsSlRec(r.s))+'<br>'+escapeHtml(kaKlRec(r.h))+'<br>'+escapeHtml('Provereno '+kaKad(r.d).replace(/^D/, 'd')+', za '+r.t+' s');
 }
 /* na ekranu Google Drive ishod piše na pločici; obaveštenje samo ako je u međuvremenu izašao sa ekrana */
 function dsProvJavi(tx, tip){ if(!document.getElementById('dsProv')) showBanner(tx, tip); }
