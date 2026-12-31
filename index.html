@@ -1122,7 +1122,7 @@ input:where(:not([type=checkbox],[type=radio],[type=file])):focus, textarea:focu
 .ks-l{ display:flex; flex-direction:column; gap:4px; font-size:calc(12px * var(--fs,1)); font-weight:700; letter-spacing:.04em; color:var(--text-dim); min-width:0; }
 .ks-l.a{ width:110px; flex:none; } .ks-l.o{ flex:1; } .ks-l input, .ks-l textarea.one-line { width:100%; }
 .ks .ks-in .ks-l{ font-size:calc(12px * var(--fs,1)); font-weight:700; letter-spacing:.04em; color:var(--text-dim); text-transform:uppercase; font-family:inherit; line-height:16px; margin:0; padding:0; }
-.ks .ks-in .ks-l input, .ks .ks-in .ks-l textarea.one-line { margin:0 !important; min-height:50px !important; }
+.ks .ks-in .ks-l input, .ks .ks-in .ks-l textarea.one-line { margin:0 !important; height:50px !important; }
 .ks-in textarea{ min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:calc(18px * var(--fs,1)); background:var(--pearl,var(--bg-card)); color:var(--text); font-family:inherit; box-sizing:border-box; }
 .ks-in textarea.a{ font-weight:800; } .ks-in textarea.o{ font-size:calc(16px * var(--fs,1)); }
 .ks-in textarea:focus{ outline:2px solid var(--green-deep); outline-offset:-1px; }
@@ -1465,12 +1465,7 @@ input.eu-date::-webkit-datetime-edit{ opacity:0; }
 .eu-txt.ph{ color:var(--text-dim); } .zf .eu-txt.ph{ font-size:14.5px; }
 
 /* v89 (Zoran 2.12., kao Stanje guma v18): jednoredna polja su textarea.one-line — Chrome tada ne pokazuje traku 🔑💳📍 iznad tastature */
-textarea.one-line, .field textarea.one-line, .zf .field textarea.one-line, .form-full textarea.one-line{ resize:none !important; height:auto !important; field-sizing:content; overflow:hidden !important; white-space:pre-wrap !important; overflow-wrap:anywhere !important; display:block; box-sizing:border-box; }
-/* Opis u Kasi: v95 — u fokusu ceo red i ceo tekst, van fokusa jedan red */
-.ks .ks-in:not(.op-full) #ksO{ white-space:pre !important; field-sizing:fixed; height:50px !important; }
-.hk .hk-god textarea.one-line{ min-height:30px !important; line-height:27px; }
-/* v129 (Zoran 30.12., za sve aplikacije): svako polje raste sa tekstom, ništa se ne seče (uzor Spisak v31) */
-.zf .field textarea.one-line{ min-height:24px !important; } .zf .field:has(textarea.one-line){ height:auto !important; }
+textarea.one-line, .field textarea.one-line, .zf .field textarea.one-line, .form-full textarea.one-line{ resize:none !important; min-height:0 !important; overflow:hidden !important; white-space:pre !important; overflow-wrap:normal !important; display:block; box-sizing:border-box; }
   /* v116 AI obrada (klon Arhive) */
   .ai-step{ background:var(--bg-card); border:1.5px solid var(--line); border-radius:16px; padding:14px 16px; margin:0 0 12px; }
   .ai-step-n{ font-size:calc(11.5px * var(--fs,1)); font-weight:700; letter-spacing:.06em; opacity:.6; margin-bottom:4px; }
