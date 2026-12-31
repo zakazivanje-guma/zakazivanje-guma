@@ -430,6 +430,7 @@
   .ka-tab{ display:flex; gap:6px; padding:4px; margin:2px 0 6px; border-radius:13px; background:var(--bg-elevated); } .ka-tab button{ flex:1; min-height:42px; border:none; border-radius:10px; background:none; color:var(--text-dim); font:600 calc(14.5px * var(--fs,1)) inherit; font-family:inherit; } .ka-tab button[aria-selected="true"]{ background:var(--bg-card); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.18); }
   .ka-izb{ max-height:42vh; overflow-y:auto; } .ka-izb .hs-row{ text-align:left; } .ka-izb b{ font-weight:600; } .ka-izb em{ font-style:normal; font-size:calc(12px * var(--fs,1)); color:var(--green-deep); font-weight:700; margin-left:4px; }
   .ka-krug{ flex:none; width:22px; height:22px; border-radius:50%; border:2px solid var(--text-dim); box-sizing:border-box; } .ka-izb [aria-checked="true"] .ka-krug{ border:7px solid var(--green-deep); }
+.ds-ish{ white-space:normal !important; overflow:visible !important; line-height:1.4; } .ds-ish b.ok{ color:#2e7d46; } .ds-ish b.los{ color:var(--danger, #a03a2a); }   /* v131 */
   .ka-jos{ display:flex; gap:8px; margin:10px 0 4px; } .ka-jos button{ flex:1; min-height:42px; border:1px solid var(--line); border-radius:12px; background:none; color:var(--text); font-family:inherit; font-size:calc(14px * var(--fs,1)); } .ka-upoz{ margin:8px 4px 10px; } .ds-tajna{ -webkit-text-security:disc; }
   .sort-toggle{ display:flex; gap:3px; background:var(--bg-elevated); border-radius:11px; padding:3px; margin:2px 0 8px; }
   .sort-toggle button{ flex:1; border:none; background:transparent; padding:9px 2px; font-size:calc(10px * var(--fs,1)); font-weight:700; color:var(--text-dim); border-radius:9px; cursor:pointer; white-space:nowrap; }
@@ -2365,7 +2366,7 @@ async function kaVratiSpisak(ime, izvor){   /* prvo se sve preuzme, pa se tek on
    Isti postupak kao fascikla (kaKopija): samo razlika, slika po slika, spisak poslednji, isti rok. Nema interneta = nije greška, šalje se čim stigne.
    Adresa i lozinka (zg:dsUrl, zg:dsPass): samo ovaj telefon, NIKAD u kopiju ni u dnevnik; adresa sme biti samo script.google.com. text/plain: bez CORS predupita. */
 const DS_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
-let _dsP = null, _dsPvP = null, _dsPv = null, _dsProg = null, _dsTimer = null, _dsTry = 0, _dsForma = false;
+let _dsP = null, _dsPvP = null, _dsPv = null, _dsPvEr = '', _dsProg = null, _dsTimer = null, _dsTry = 0, _dsForma = false;
 function dsGet(k){ const v = lsGet('zg:ds'+k); return v ? v.value : ''; }
 function dsSet(k, v){ if(v) lsSet('zg:ds'+k, String(v)); else try{ localStorage.removeItem('zg:ds'+k); }catch(e){} }
 function dsOn(){ return !!(kaNative() && dsGet('Url') && dsGet('Pass')); }
@@ -2404,7 +2405,7 @@ function dsRun(){
     if(_kaP) await _kaP; if(_dsPvP) await _dsPvP; const poc = Date.now(), T = kaCilj('drive');
     try{
       const r = await kaKopija(T, (n, total)=>{ if(dsGet('Url') !== url) throw new Error('PREKID'); _dsProg = {n, total}; dsRefresh(); });
-      if(r && dsGet('Url') === url){ dsSet('Traj', Math.max(1, Math.round((Date.now() - poc)/1000))); dsSet('Sta', JSON.stringify(T.sta || {})); if((dsJson('Prov') || {}).l) dsSet('Prov', ''); dsSet('Last', Date.now()); dsSet('Err', ''); markBackupDone(); }
+      if(r && dsGet('Url') === url){ dsSet('Traj', Math.max(1, Math.round((Date.now() - poc)/1000))); dsSet('Sta', JSON.stringify(T.sta || {})); _dsPvEr = ''; if((dsJson('Prov') || {}).l) dsSet('Prov', ''); dsSet('Last', Date.now()); dsSet('Err', ''); markBackupDone(); }
       return !!r;
     }catch(e){
       const m = String((e && e.message) || e);
@@ -2423,14 +2424,14 @@ function dsKadTx(l){ const st = dsStaTx(), tr = dsGet('Traj'), za = tr ? ' za '+
 /* „Proveri kopiju“: preuzme najnoviju kopiju sa Drive-a i svaku sliku poredi sa otiskom. Podatke u aplikaciji NE menja; neispravno se pamti (Los) i šalje ponovo. */
 async function dsProveri(){
   if(_dsPv || !dsOn()) return;
-  if(navigator.onLine === false){ showBanner('Nema interneta. Kopija nije proverena.'); return; }
-  _dsPv = {n:0, uk:0}; dsRefresh(); const url = dsGet('Url'); let kraj;
+  if(navigator.onLine === false){ _dsPvEr = 'Nema interneta.'; dsRefresh(); return; }
+  _dsPvEr = ''; _dsPv = {n:0, uk:0}; dsRefresh(); const url = dsGet('Url'); let kraj;
   while(_dsP) await _dsP;
   _dsPvP = new Promise(r=>{ kraj = r; });
   const poc = Date.now(), T = kaCilj('drive'), stop = ()=>{ if(dsGet('Url') !== url) throw new Error('PREKID'); };
   try{
     const sp = (await kaStanje(T)).spisci[0]; stop();
-    if(!sp){ dsSet('Prov', ''); dsSet('Sig', ''); showBanner('Na Google Drive-u još nema kopije. Dodirni „Pošalji sada“.'); return; }
+    if(!sp){ dsSet('Prov', ''); dsSet('Sig', ''); _dsPvEr = 'Na Google Drive-u još nema kopije. Dodirni „Pošalji sada“.'; dsProvJavi(_dsPvEr); return; }
     let b = null;
     try{ b = JSON.parse(await (await T.k.citaj(T.uri, sp.ime, 'application/json')).text()); }catch(e){ if(String(e && e.message) === 'MREZA') throw e; logError('provera kopije', String(e && e.message || e)); }
     stop();
@@ -2443,12 +2444,22 @@ async function dsProveri(){
     }else dsSet('Sig', '');   /* spisak se šalje ponovo */
     dsSet('Los', los.length ? JSON.stringify(los) : '');
     const r = {k:sp.ts, d:Date.now(), n:sp.n, h:sp.h, s:sve.size, l:spOk ? los.length : -1, t:Math.max(1, Math.round((Date.now() - poc)/1000))}; dsSet('Prov', JSON.stringify(r));
-    showBanner(dsProvTx(r), r.l ? undefined : 'info');
-  }catch(e){ const m = String(e && e.message || e); if(m !== 'PREKID'){ if(m !== 'MREZA') logError('provera kopije', m); showBanner(m === 'MREZA' ? 'Nema interneta ili odgovora. Kopija nije proverena do kraja.' : 'Kopija nije proverena. '+dsErrTxt(m)); } }
+    dsProvJavi(dsProvTx(r), r.l ? undefined : 'info');
+  }catch(e){ const m = String(e && e.message || e); if(m !== 'PREKID'){ if(m !== 'MREZA') logError('provera kopije', m); _dsPvEr = m === 'MREZA' ? 'Nema interneta ili odgovora. Pokušaj ponovo.' : dsErrTxt(m); dsProvJavi('Kopija nije proverena do kraja. '+_dsPvEr); } }
   finally{ _dsPv = null; _dsPvP = null; kraj(); dsRefresh(); }
 }
 function dsProvTx(r){ return r.l < 0 ? 'Kopija nije ispravna. Dodirni „Pošalji sada“ i poslaće se ponovo.' : r.l ? 'Od '+r.s+' slika neispravno: '+r.l+'. Dodirni „Pošalji sada“ i poslaće se ponovo.' : 'Kopija je ispravna: '+r.n+' '+terminRec(r.n)+', '+kaKlRec(r.h)+', '+dsSlRec(r.s)+'.'; }
-function dsProvRed(){ const r = dsJson('Prov'); return _dsPv ? 'Proveravam…' : !r ? 'Preuzme je i uporedi. Ništa ne menja' : r.l ? 'Nije ispravna. Dodirni „Pošalji sada“' : 'Ispravna: '+kaKad(r.d)+', za '+r.t+' s'; }
+/* v131 (Zoran 31.12.: obaveštenje nestane pre nego što se pročita): ishod provere OSTAJE na pločici, dok se ne proveri ponovo */
+function dsProvRed(){
+  const r = dsJson('Prov'), red = (c, a, b)=>'<b class="'+c+'">'+escapeHtml(a)+'</b>'+(b ? '<br>'+escapeHtml(b) : '');
+  if(_dsPv) return 'Proveravam…';
+  if(_dsPvEr) return red('los', '! Nije provereno do kraja', _dsPvEr);
+  if(!r) return 'Preuzme je i uporedi. Ništa ne menja';
+  if(r.l) return red('los', '! '+(r.l < 0 ? 'Kopija nije ispravna' : 'Neispravno: '+r.l+' od '+r.s+' slika'), 'Dodirni „Pošalji sada“ i poslaće se ponovo.');
+  return red('ok', '✓ Kopija je ispravna', r.n+' '+terminRec(r.n)+' · '+kaKlRec(r.h)+' · '+dsSlRec(r.s))+'<br>'+escapeHtml('Provereno '+kaKad(r.d).replace(/^D/, 'd')+', za '+r.t+' s');
+}
+/* na ekranu Google Drive ishod piše na pločici; obaveštenje samo ako je u međuvremenu izašao sa ekrana */
+function dsProvJavi(tx, tip){ if(!document.getElementById('dsProv')) showBanner(tx, tip); }
 function dsRedTx(){
   if(!dsOn()) return 'Nije povezan. Čuva podatke i ako se telefon izgubi';
   if(_dsProg) return _dsProg.total ? 'Šaljem '+_dsProg.n+' / '+_dsProg.total : 'Šaljem…';
@@ -2470,7 +2481,7 @@ function dsStatusHtml(){
 function dsRefresh(){
   const a = document.getElementById('dsSt'); if(a) a.innerHTML = dsStatusHtml();
   const b = document.querySelector('#dsRed .tile-sub'); if(b) b.textContent = dsRedTx();
-  const c = document.querySelector('#dsProv .tile-sub'); if(c) c.textContent = dsProvRed();
+  const c = document.querySelector('#dsProv .tile-sub'); if(c) c.innerHTML = dsProvRed();
 }
 function dsBodyHtml(){
   const hint = x=>'<div class="field-hint" style="margin:6px 4px 14px;">'+x+'</div>', atr = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
@@ -2478,7 +2489,7 @@ function dsBodyHtml(){
   let h = '<div class="ka-scr" id="dsScr"><div class="ka-st" id="dsSt">'+dsStatusHtml()+'</div>';
   if(!dsOn() || _dsForma) h += polje('dsUrl', 'Adresa skripte', '')+polje('dsPass', 'Lozinka', ' ds-tajna')+'<div class="days-err" id="dsErr"></div>'+
     kaTile('dsGo', '☁️', 'Poveži', '', 'dsPovezi()')+hint('Skripta je na tvom Google nalogu i vidi samo fajlove koje je sama napravila. Adresa i lozinka ostaju na ovom telefonu i ne idu u kopiju.');
-  else h += kaTile('dsSw', '🔄', 'Šalji sama', dsSama() ? 'U isto vreme kad i kopija na telefonu' : 'Isključeno: šalje se samo kad ti pošalješ', 'dsPrekidac()', '<span class="pz-sw'+(dsSama() ? ' on' : '')+'"></span>', ' role="switch" aria-checked="'+dsSama()+'"')+kaTile('dsSada', '☁️', 'Pošalji sada', '', 'dsSada()')+kaTile('dsProv', '🔎', 'Proveri kopiju', dsProvRed(), 'dsProveri()')+kaTile('dsVr', '📂', 'Vrati sa Google Drive-a', '', 'kaVratiOtvori(\'drive\')')+kaTile('dsNov', '🔑', 'Promeni adresu ili lozinku', '', 'dsPromeni()')+kaTile('dsOff', '🗑', 'Zaboravi adresu i lozinku', 'Kopije na Drive-u ostaju', 'dsZaboravi()')+hint('Šalje se samo ono što je novo ili promenjeno. Na Drive-u: Kopije aplikacija › Zakazivanje guma.');
+  else h += kaTile('dsSw', '🔄', 'Šalji sama', dsSama() ? 'U isto vreme kad i kopija na telefonu' : 'Isključeno: šalje se samo kad ti pošalješ', 'dsPrekidac()', '<span class="pz-sw'+(dsSama() ? ' on' : '')+'"></span>', ' role="switch" aria-checked="'+dsSama()+'"')+kaTile('dsSada', '☁️', 'Pošalji sada', '', 'dsSada()')+kaTile('dsProv', '🔎', 'Proveri kopiju', ' ', 'dsProveri()').replace('<span class="tile-sub"> </span>', ()=>'<span class="tile-sub ds-ish">'+dsProvRed()+'</span>')+kaTile('dsVr', '📂', 'Vrati sa Google Drive-a', '', 'kaVratiOtvori(\'drive\')')+kaTile('dsNov', '🔑', 'Promeni adresu ili lozinku', '', 'dsPromeni()')+kaTile('dsOff', '🗑', 'Zaboravi adresu i lozinku', 'Kopije na Drive-u ostaju', 'dsZaboravi()')+hint('Šalje se samo ono što je novo ili promenjeno. Na Drive-u: Kopije aplikacija › Zakazivanje guma.');
   return h+'</div>';
 }
 function dsCrtaj(){ setSettingsView('Google Drive', dsBodyHtml()); }
@@ -5002,7 +5013,7 @@ function calUi(){
 if(calCfg().on) calLoadGis();
 
 /* ---------- OBRAZAC (novi termin / izmena) ---------- */
-const APP_VERSION = 130; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
+const APP_VERSION = 131; /* svaka objava: +1, isti broj u linku ?v=N i u keš imenu sw.js */
 /* v45: modeli po zvaničnom spisku (ai.google.dev/gemini-api/docs/models i /deprecations, 13.10.2026). gemini-3.5-flash je povučen
    (Google ga sam preusmerava na gemini-3.6-flash), zato sada pišemo tačan naziv. Svaki posao ima rezervni model; oba podržavaju
    pretragu interneta (google_search). */
